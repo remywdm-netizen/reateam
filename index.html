@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · tous les MAR partout</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · jours travaillés (LB)</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2376,6 +2376,7 @@ function svc(){
   if(!v.addBP){v.addBP=1; if(!v.team.some(m=>svKey(m.name)==="BP")) v.team.push({name:"BP",rate:100,sectors:[],specs:[],q:["vol","vol","vol","vol"],last:true}); else v.team.forEach(m=>{if(svKey(m.name)==="BP") m.last=true})}
   if(!v.lcRea2&&v.team.some(m=>svKey(m.name)==="LC")){v.lcRea2=1; v.team.forEach(m=>{if(svKey(m.name)==="LC"){m.onlyRea=true; m.rate=50; m.sectors=["rea"]; m.q=["rea","rea","rea","rea"]; m.qb=["","","",""]}})}
   if(!v.volInit&&v.team.length>6){v.volInit=1; v.team.forEach(m=>{if(!svIsRot(m)&&!(m.q||[]).some(Boolean)&&(m.sectors||[]).filter(k=>k!=="rea").length>=5) m.q=["vol","vol","vol","vol"]})}
+  if(!v.lbDays&&v.team.some(m=>svKey(m.name)==="LB")){v.lbDays=1; v.team.forEach(m=>{if(svKey(m.name)==="LB") m.days=[1,1,1,0,0]})}
   if(!Array.isArray(v.rotBloc)) v.rotBloc=["endo","endo","endo","endo"];
   if(!v.rbT1){v.rbT1=1; for(const j of [1,2,3,4,5]){const m=v.team.find(x=>svKey(x.name)===svKey(nm(j))); if(m&&!(m.q||[])[0]){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); m.q[0]="reabloc"; m.qb[0]="endo"}}}
   // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
@@ -2446,7 +2447,8 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
         if(v.useEndo&&!W.reaOnly){day.assign.endo=endo; day.cons.c_endo=cons; day.imported.endo=1; day.imported.c_endo=1; endo.forEach(x=>used.add(svKey(x)))}
       }
-      team.forEach(mm=>{const a=svAbsent(mm.name,di); if(a) day.absent.push({name:mm.name,motif:a})});
+      // jours travaillés (ex. LB : lundi, mardi, mercredi) : les autres jours, le MAR est absent (« Non travaillé »)
+      team.forEach(mm=>{const a=svAbsent(mm.name,di)||(mm.days&&!mm.days[d]?"Non travaillé":null); if(a) day.absent.push({name:mm.name,motif:a})});
       const absentSet=new Set(day.absent.map(x=>svKey(x.name)));
       // les MAR du planning réa / endo absents comptent aussi dans les absents
       if(v.useRea||v.useEndo) for(const j of [1,2,3,4,5,8]) if(D.cell[j].ind&&!absentSet.has(svKey(nm(j)))){day.absent.push({name:nm(j),motif:D.cell[j].ind.motif}); absentSet.add(svKey(nm(j)))}
@@ -2553,13 +2555,14 @@ function renderSvc(){
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
   // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
-  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
-    `<tr style="background:var(--accent-bg,#e6f2f1)"><td><strong>Roulement réa / bloc</strong><br><small class="note">5 MAR du roulement</small></td>`+[0,1,2,3].map(t=>`<td><label style="flex-direction:row;align-items:center;gap:4px;font-size:.85em">Bloc <select data-svrb="${t}">`+SV_SECT.filter(x=>x.k!=="rea").map(x=>`<option value="${x.k}"${(v.rotBloc[t]||"endo")===x.k?" selected":""}>${x.l}</option>`).join("")+`</select></label></td>`).join("")+`<td colspan="2" class="note" style="font-size:.85em">Même roulement pour les 5 : réa selon le planning réa, hors réa ce bloc</td></tr>`+
+  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th>Spécificités</th><th>Jours travaillés</th><th></th></tr></thead><tbody>`+
+    `<tr style="background:var(--accent-bg,#e6f2f1)"><td><strong>Roulement réa / bloc</strong><br><small class="note">5 MAR du roulement</small></td>`+[0,1,2,3].map(t=>`<td><label style="flex-direction:row;align-items:center;gap:4px;font-size:.85em">Bloc <select data-svrb="${t}">`+SV_SECT.filter(x=>x.k!=="rea").map(x=>`<option value="${x.k}"${(v.rotBloc[t]||"endo")===x.k?" selected":""}>${x.l}</option>`).join("")+`</select></label></td>`).join("")+`<td colspan="3" class="note" style="font-size:.85em">Même roulement pour les 5 : réa selon le planning réa, hors réa ce bloc</td></tr>`+
     v.team.map((m,i)=>`<tr><td style="white-space:nowrap"><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}"${rotJ(m.name)?" readonly":""} style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}">${(j=>j&&j<=5?` <span class="chip" title="MAR du roulement réa / endo (poste ${j}) : nom modifiable dans Paramètres">Roulement réa</span>`:"")(rotJ(m.name))}</td>`+
       (rotJ(m.name)&&rotJ(m.name)<=5?[0,1,2,3].map(t=>`<td class="note">Réa / bloc<br><small>${esc(svSectLabel(v.rotBloc[t]||"endo"))}</small></td>`).join(""):
       [0,1,2,3].map(t=>{const q=(m.q||[])[t]||"", qb=(m.qb||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],["reabloc","Réa / bloc"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select>`+
         (q==="reabloc"?`<br><label style="flex-direction:row;align-items:center;gap:4px;margin-top:4px;font-size:.85em">Bloc <select data-sv="qb" data-t="${t}" data-i="${i}" style="font-size:.95em">`+[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${qb===k?" selected":""}>${l}</option>`).join("")+`</select></label>`:"")+`</td>`}).join(""))+
       `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-left:10px" title="Planifié en dernier : seulement s'il manque quelqu'un"><input type="checkbox" data-sv="splast" data-i="${i}"${m.last?" checked":""}> En dernier</label></td>`+
+      `<td style="white-space:nowrap">${["L","M","M","J","V"].map((l,d)=>`<label style="flex-direction:column;display:inline-flex;align-items:center;font-size:.75em;margin-right:2px" title="${DAYS[d]}">${l}<input type="checkbox" data-sv="day" data-d="${d}" data-i="${i}"${!m.days||m.days[d]?" checked":""}></label>`).join("")}</td>`+
       `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
   // besoins
@@ -2731,6 +2734,7 @@ document.querySelector("main").addEventListener("change",e=>{
     if(t.dataset.sv==="sprea"){ const j=rotJ(m.name);
       if(!t.checked&&j&&j<=5){alert(`${m.name} est dans le roulement réa / bloc (poste ${j}) : pour l'en sortir, choisissez un autre MAR dans Paramètres.`); t.checked=true; return}
       m.sectors=(m.sectors||[]).filter(k=>k!=="rea"); if(t.checked) m.sectors.push("rea")}
+    if(t.dataset.sv==="day"){m.days=[0,1,2,3,4].map(d=>m.days?m.days[d]:1); m.days[+t.dataset.d]=t.checked?1:0; if(m.days.every(Boolean)) delete m.days}
     if(t.dataset.sv==="splast"){if(t.checked) m.last=true; else delete m.last}
     if(t.dataset.sv==="sppedia"){m.specs=(m.specs||[]).filter(x=>!/^p[ée]dia$/i.test(x.trim())); if(t.checked) m.specs.push("Pédia")}
     if(t.dataset.sv==="q"){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t.dataset.t]=t.value; if(t.value==="reabloc"){m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); if(!m.qb[+t.dataset.t]) m.qb[+t.dataset.t]="endo"}}
