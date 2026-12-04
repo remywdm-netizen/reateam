@@ -158,6 +158,33 @@ body:not(.locked)>#gate{display:none}
 .sync{position:absolute;top:52px;right:20px;font-size:.75rem;padding:2px 8px;border-radius:10px;background:#2c4a52;color:#cfe0e2}
 .sync.ok{background:#1d5b27;color:#e3f0e4}.sync.warn{background:#b25e00;color:#fff}.sync.err{background:#b3261e;color:#fff}
 @media (max-width:640px){.sync{position:static;display:inline-block;margin:0 0 8px}}
+.sync:empty{display:none!important}
+/* téléphone : en-tête compact, onglets et sous-onglets sur une ligne défilante, textes d'aide plus petits */
+@media (max-width:640px){
+  header{padding:10px 12px 0}
+  header h1{font-size:1.05rem;padding-right:96px;margin-bottom:6px}
+  header h1 .ver{display:none}
+  .logout{top:8px;right:10px;padding:4px 10px;font-size:.75rem}
+  nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:2px}
+  nav::-webkit-scrollbar{display:none}
+  nav button{padding:8px 12px;white-space:nowrap;font-size:.9rem;flex:0 0 auto}
+  main{padding:10px}
+  .subnav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:10px}
+  .subnav::-webkit-scrollbar{display:none}
+  .subnav button{white-space:nowrap;flex:0 0 auto;padding:6px 12px;font-size:.85rem}
+  .subnav span{margin-left:8px!important}
+  .subnav [data-fold]{padding:6px 10px;font-size:.75rem}
+  .panel{padding:12px;margin-bottom:12px;border-radius:8px}
+  .panel h2{font-size:1.05rem}
+  .note{font-size:.8rem}
+  .toolbar{gap:8px}
+  .toolbar label{flex:1 1 140px}
+  .toolbar .btn{margin-top:0!important}
+  .toolbar input,.toolbar select{width:100%}
+  table.list{font-size:.82rem}
+  .row label{flex:1 1 140px}
+  .row input,.row select{width:100%}
+}
 .logout{position:absolute;top:16px;right:20px;background:transparent;border:1px solid #6d8a90;color:#cfe0e2}
 header{position:relative}
 @media print{
@@ -219,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · R1 avec absence en orange</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · compatible téléphone</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
