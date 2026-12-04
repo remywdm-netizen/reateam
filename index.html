@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Planning MAR · Réa / Endoscopie</title>
+<title>Planning MAR · Anesthésie</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -210,18 +210,17 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · volants en priorité</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · site réorganisé</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
-    <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
+    <button role="tab" data-tab="rea" aria-selected="false">Réa</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
-    <button role="tab" data-tab="recap" aria-selected="false">Récapitulatifs</button>
     <button role="tab" data-tab="params" aria-selected="false">Paramètres</button>
   </nav>
 </header>
 
 <main>
-<!-- sous-onglets (Planning : par MAR / par poste ; Récapitulatifs : par praticien / consultations / trame) -->
+<!-- sous-onglets (Planning, Réa, Équipe et absences) -->
 <div class="subnav" id="subnav" role="tablist"></div>
 <!-- PLANNING -->
 <section id="tab-planning">
@@ -420,7 +419,7 @@ header{position:relative}
 </section>
 <section id="tab-team" hidden>
   <div class="panel" id="svTeamBox">
-    <h2>Équipe du service et répartition par trimestre</h2>
+    <h2>Équipe du service</h2>
     <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, « Réa / bloc » (réa selon le planning réa, et hors réa le bloc choisi dans le menu en dessous), ou « Volant » (complète les postes non pourvus, dans tous les secteurs, une fois les secteurs remplis par leurs MAR). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les autres MAR disponibles (tous les MAR peuvent travailler partout). <strong>Spécificités</strong> : Réa (le MAR peut faire partie du roulement réa / bloc et faire des semaines de réa 1 / réa 2 ; il est alors proposé dans Paramètres pour un poste du roulement — tout le monde peut par ailleurs compléter la réa dans le planning du service) Pédia (exigée pour la pédiatrie) et En dernier (MAR planifié seulement s'il manque quelqu'un, ex. BP). Endoscopie : JPG est le renfort prioritaire ; NO, NP et NS n'y vont pas. La quotité vient du fichier importé (survol du nom). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
     <p class="note" id="svTeamMsg" role="status" style="color:var(--accent);font-weight:700"></p>
     <div class="row" style="margin-bottom:8px">
@@ -430,11 +429,8 @@ header{position:relative}
     </div>
     <div class="scroll"><div id="svTeam"></div></div>
   </div>
-  <div class="panel">
-    <h2>Desiderata de secteur</h2>
-    <p class="note">Pour chaque MAR et chaque trimestre : 1er et 2e choix de secteur. L'optimisation du nombre de MAR par secteur les respecte en priorité (1er choix, sinon 2e choix) ; un MAR n'est mis hors de ses choix que si cela réduit nettement les manques. L'ajustement d'un nombre de MAR prend d'abord les MAR qui ont choisi ce secteur.</p>
-    <div class="scroll"><div id="svDes"></div></div>
-  </div>
+</section>
+<section id="tab-rep" hidden>
   <div class="panel">
     <h2>Nombre de MAR par secteur</h2>
     <p class="note">Nombre de MAR répartis dans chaque secteur, par trimestre (hors roulement réa / bloc, volants et MAR « En dernier »). Modifiez un nombre : la répartition s'ajuste en déplaçant des MAR, pris en priorité parmi les volants, puis parmi les MAR sans répartition, puis dans les secteurs qui en ont le plus ; un MAR retiré d'un secteur passe en Volant.</p>
@@ -447,6 +443,11 @@ header{position:relative}
     <p class="note">Cherche, pour le trimestre choisi, le nombre de MAR à répartir dans chaque secteur : essaie d'autres répartitions des MAR (hors roulement réa / bloc, volants et MAR « En dernier »), chacun dans n'importe quel secteur (tous les MAR peuvent travailler partout ; pédiatrie réservée aux MAR « Pédia »), et retient celle qui laisse le moins de secteurs et de consultations non couverts, puis qui fait le moins appel aux MAR « En dernier ». Rien n'est modifié tant que vous ne cliquez pas « Appliquer ».</p>
     <div class="row"><label>Trimestre<select id="optTri"></select></label><button class="btn" id="optRun">Optimiser les nombres</button><span class="note" id="optProg" role="status"></span></div>
     <div id="optRes"></div>
+  <div class="panel">
+    <h2>Desiderata de secteur</h2>
+    <p class="note">Pour chaque MAR et chaque trimestre : 1er et 2e choix de secteur. L'optimisation du nombre de MAR par secteur les respecte en priorité (1er choix, sinon 2e choix) ; un MAR n'est mis hors de ses choix que si cela réduit nettement les manques. L'ajustement d'un nombre de MAR prend d'abord les MAR qui ont choisi ce secteur.</p>
+    <div class="scroll"><div id="svDes"></div></div>
+  </div>
 </section>
 <section id="tab-needs" hidden>
   <div class="panel">
@@ -2308,7 +2309,7 @@ function renderParams(){
     const list=[nm(j),...team.filter(n=>svKey(n)!==svKey(nm(j))&&!others.includes(svKey(n)))];
     return `<select data-rot="${j}">${list.map(n=>`<option${svKey(n)===svKey(nm(j))?" selected":""}>${esc(n)}</option>`).join("")}</select>`};
   document.getElementById("pNames").innerHTML=[1,2,3,4,5,6,7].map(j=>`<label>${j<=5?`MAR du roulement ${j}`:j===6?"Extérieur réa":j===7?"Extérieur renfort":"MAR d'appoint (endoscopie, sur proposition)"} <span class="chip">${QUOT[j]}</span>${j<=5?sel(j):`<input data-name="${j}" value="${esc(nm(j))}">`}</label>`).join("")+
-    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : le menu propose les MAR de l'équipe cochés « Réa » (Équipe et absences › Équipe et répartition). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
+    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : le menu propose les MAR de l'équipe cochés « Réa » (Équipe et absences › Équipe). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
 }
 document.getElementById("pStart").onchange=e=>{
   if(!e.target.value) return; const mon=mondayOf(parse(e.target.value)); state.start=iso(mon); e.target.value=state.start;
@@ -2346,10 +2347,12 @@ function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
-// 5 onglets ; Planning et Récapitulatifs ont des sous-onglets
-const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"]],
-  equipe:[["ind","Indisponibilités"],["desir","Desiderata réa"],["team","Équipe et répartition"],["needs","Salles et consultations"]],recap:[["prat","Par praticien"],["cons","Consultations"],["trame","Trame service (Excel)"]]};
-const subSel={planning:"service",recap:"prat",equipe:"ind"};
+// onglets à sous-onglets : Planning, Réa, Équipe et absences
+// 4 onglets : Planning (service), Réa (roulement réa / endo), Équipe et absences (toute la saisie), Paramètres
+const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"],["trame","Trame (Excel)"]],
+  rea:[["annee","Vue annuelle"],["prat","Par praticien"],["cons","Consultations"]],
+  equipe:[["ind","Indisponibilités"],["team","Équipe"],["needs","Salles et consultations"],["rep","Répartition"],["desir","Desiderata réa"]]};
+const subSel={planning:"service",rea:"annee",equipe:"ind"};
 function renderSubnav(t){
   const list=SUBTABS[t]||[];
   document.getElementById("subnav").innerHTML=list.map(([k,l])=>`<button role="tab" data-sub="${k}" aria-selected="${subSel[t]===k}">${l}</button>`).join("")+
@@ -2360,12 +2363,12 @@ function showTab(t,sub){
   if(sub) subSel[t]=sub;
   document.querySelectorAll("header nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
   const list=renderSubnav(t);
-  const s2=list.length?subSel[t]:null, sec=t==="planning"?(s2==="service"||s2==="secteur"?s2:"planning"):(t==="recap"||t==="equipe")?s2:t;
+  const s2=list.length?subSel[t]:null, sec=s2||t;
   if(sec==="prat") renderPrat();
   if(sec==="annee") renderAnnual();
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
-  if(sec==="service"||sec==="team"||sec==="needs") renderSvc();
+  if(sec==="service"||sec==="team"||sec==="needs"||sec==="rep") renderSvc();
   if(sec==="ind") renderIndispo();
   if(sec==="secteur") renderSector();
   if(sec==="desir"){fillSelects(); renderDesirs()}
@@ -2661,7 +2664,7 @@ function renderSvc(){
   const from=mondayOf(parse(fromEl.value)), n=+document.getElementById("svWeeks").value, weeks=svWeeks(from,n);
   const badge=wk=>wk.gen?` <span class="chip" style="background:#dff1e6">Généré le ${fmtLong.format(new Date(wk.gen))}</span>${wk.stale?' <span class="chip" style="background:#fde2e0" title="Des absences ont changé depuis la génération">Absences modifiées : à régénérer</span>':""}`:` <span class="chip">Aperçu (non généré)</span>`;
   const noRep=wk=>wk.days.every(d=>d.noRep), triOf=wk=>"T"+(Math.floor(addDays(wk.monday,3).getMonth()/3)+1);
-  out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe et répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}</th>`).join("")}</tr></thead><tbody>`+
+  out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe ou Répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}</th>`).join("")}</tr></thead><tbody>`+
     SV_SECT.filter(x=>v.needs[x.k].rooms.some(Number)||wk.days.some(dd=>dd.assign[x.k].length)).map(x=>`<tr><th scope="row">${x.l}</th>${wk.days.map((dd,d)=>{const a=dd.assign[x.k], nb=svNeed(x.k,d), cm=dd.consM||new Set(), am=a.filter(n=>!Object.values(dd.cons).flat().includes(n)||cm.has(n)), mo=a.filter(n=>!cm.has(n)), short=dd.imported[x.k]?a.length<nb:(a.filter(n=>!cm.has(n)).length<nb||a.filter(n=>cm.has(n)||!Object.values(dd.cons).flat().includes(n)).length<svNeedPM(x.k,d));
       const rp=svRoomsPM(x.k,d), ra=v.needs[x.k].rooms[d]||0, rpSet=((v.needs[x.k].roomsPM||[])[d]??"")!=="";
       return `<td${short?' style="background:#fde2e0"':""}><small style="color:var(--muted)">${ra}${rpSet?` (ap-m ${rp} maintenue${rp>1?"s":""})`:""} ${v.needs[x.k].per>1?"salle(s)":"poste(s)"}</small><br>${a.map(n=>esc(n)+(cm.has(n)?" <small>(ap-m)</small>":am.includes(n)?"":" <small>(matin)</small>")).join(", ")||"—"}</td>`}).join("")}</tr>`).join("")+
@@ -2746,7 +2749,7 @@ function renderCounts(){const el=document.getElementById("svCnt"); if(!el) retur
 const svRepDone=(t,v)=>(v||svc()).team.some(m=>m.name&&!svIsRot(m)&&!m.onlyRea&&!m.last&&!svFixedAt(m,t)&&(m.q||[])[t]&&(m.q||[])[t]!=="vol");
 // desiderata de secteur : m.des[t]=[1er choix, 2e choix]
 const svDes=(m,t)=>((m.des||[])[t]||[]);
-function renderDes(){const el=document.getElementById("svDes"); if(!el) return; const v=svc(), L=v.team.map((m,i)=>[m,i]).filter(([m])=>m.name&&!svIsRot(m)&&!m.onlyRea);
+function renderDes(){const el=document.getElementById("svDes"); if(!el) return; const v=svc(), L=v.team.map((m,i)=>[m,i]).filter(([m])=>m.name&&!svIsRot(m)&&!m.onlyRea&&!m.last);
   const opt=(sel)=>[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${sel===k?" selected":""}>${l}</option>`).join("");
   el.innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1","T2","T3","T4"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>`+
     L.map(([m,i])=>`<tr><td><strong>${esc(m.name)}</strong></td>${[0,1,2,3].map(t=>{const d=svDes(m,t); return `<td style="white-space:nowrap"><label style="flex-direction:row;align-items:center;gap:4px;font-size:.8em">1<select data-des="${i}" data-t="${t}" data-r="0" style="font-size:.95em">${opt(d[0]||"")}</select></label><label style="flex-direction:row;align-items:center;gap:4px;font-size:.8em;margin-top:2px">2<select data-des="${i}" data-t="${t}" data-r="1" style="font-size:.95em">${opt(d[1]||"")}</select></label></td>`}).join("")}</tr>`).join("")+`</tbody></table>`}
@@ -2844,7 +2847,7 @@ function renderSector(){
   const fe=document.getElementById("secFrom"); if(!fe.value) fe.value=document.getElementById("svFrom").value||iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
   const k=sel.value, X=SV_SECT.find(x=>x.k===k), from=mondayOf(parse(fe.value)), n=+document.getElementById("secWeeks").value, v=svc();
   const cons=SV_CONS.filter(c=>c.sect===k), out=document.getElementById("secOut");
-  if(!v.team.length){out.innerHTML=`<p class="empty">Aucune équipe : renseignez-la dans Équipe et absences › Équipe et répartition.</p>`; return}
+  if(!v.team.length){out.innerHTML=`<p class="empty">Aucune équipe : renseignez-la dans Équipe et absences › Équipe.</p>`; return}
   const lab=X.l.toLowerCase().slice(0,5);
   out.innerHTML=svWeeks(from,n).map(wk=>wk.days.every(d=>d.noRep)?`<div class="panel"><h3 style="margin:0 0 8px">${esc(X.l)} · semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du trimestre non faite : planning non calculé.</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">${esc(X.l)} · semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><div class="scroll"><table class="list"><thead><tr><th>Jour</th><th>${(v.needs[k]||{}).per>1?"Salles":"Postes"}</th><th>MAR</th>${cons.length?"<th>Consultations</th>":""}<th>Alertes</th></tr></thead><tbody>`+
     wk.days.map((d,i)=>{const need=svNeed(k,i), rooms=((v.needs[k]||{}).rooms||[])[i]||0, a=d.assign[k]||[];
