@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · optimisation, volants</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · optimiser les nombres de MAR</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -423,11 +423,14 @@ header{position:relative}
     <div class="scroll"><div id="svTeam"></div></div>
   </div>
   <div class="panel">
-    <h2>Optimiser la répartition</h2>
-    <p class="note">Pour le trimestre choisi, essaie d'autres répartitions des MAR (hors roulement réa / bloc, volants et MAR « En dernier »), chacun parmi les secteurs où il est habilité (fichier d'équipe), et retient celle qui laisse le moins de secteurs et de consultations non couverts, puis qui fait le moins appel aux MAR « En dernier ». Rien n'est modifié tant que vous ne cliquez pas « Appliquer ».</p>
-    <div class="row"><label>Trimestre<select id="optTri"></select></label><button class="btn" id="optRun">Optimiser</button><span class="note" id="optProg" role="status"></span></div>
+    <h2>Nombre de MAR par secteur</h2>
+    <p class="note">Nombre de MAR répartis dans chaque secteur, par trimestre (hors roulement réa / bloc, volants et MAR « En dernier »). Modifiez un nombre : la répartition s'ajuste en déplaçant des MAR habilités dans ce secteur (pris d'abord dans les secteurs qui en ont le plus, ou parmi les MAR sans répartition) ; un MAR retiré d'un secteur va dans un autre de ses secteurs habilités qui en manque, sinon il passe en Volant.</p>
+    <p class="note" id="svCntMsg" role="status" style="color:var(--accent);font-weight:700"></p>
+    <div class="scroll"><div id="svCnt"></div></div>
+    <h3 style="margin:16px 0 6px">Optimiser le nombre de MAR par secteur</h3>
+    <p class="note">Cherche, pour le trimestre choisi, le nombre de MAR à répartir dans chaque secteur : essaie d'autres répartitions des MAR (hors roulement réa / bloc, volants et MAR « En dernier »), chacun parmi les secteurs où il est habilité (fichier d'équipe), et retient celle qui laisse le moins de secteurs et de consultations non couverts, puis qui fait le moins appel aux MAR « En dernier ». Rien n'est modifié tant que vous ne cliquez pas « Appliquer ».</p>
+    <div class="row"><label>Trimestre<select id="optTri"></select></label><button class="btn" id="optRun">Optimiser les nombres</button><span class="note" id="optProg" role="status"></span></div>
     <div id="optRes"></div>
-  </div>
 </section>
 <section id="tab-needs" hidden>
   <div class="panel">
@@ -2545,7 +2548,7 @@ function trameValues(W,svWeek){
 function renderSvc(){
   const v=svc(), fromEl=document.getElementById("svFrom");
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
-  svTriFill();
+  svTriFill(); renderCounts();
   {const o=document.getElementById("optTri"), ov=o.value, y0=parse(fromEl.value||state.start).getFullYear(); o.innerHTML=[y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join(""); if(ov) o.value=ov}
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
@@ -2613,6 +2616,27 @@ document.getElementById("svGen").onclick=()=>{const from=mondayOf(parse(document
 document.getElementById("svGenClear").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value, G=(state.svGen||{}).weeks||{};
   const ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]); if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré sur cette période."; return}
   if(!confirm(`Effacer le planning généré de ${ks.length} semaine(s) ?`)) return; ks.forEach(k=>delete G[k]); save(); renderSvc()};
+// Nombre de MAR par secteur et par trimestre (répartition) : affichage et ajustement
+const svMovable=m=>m.name&&!svIsRot(m)&&!m.last;
+function svCounts(t){const o={}; svc().team.filter(svMovable).forEach(m=>{const q=(m.q||[])[t]||""; if(q&&q!=="vol"&&q!=="reabloc") o[q]=(o[q]||0)+1}); return o}
+function renderCounts(){const el=document.getElementById("svCnt"); if(!el) return; const C=[0,1,2,3].map(svCounts);
+  el.innerHTML=`<table class="list" style="width:auto"><thead><tr><th>Secteur</th>${["T1","T2","T3","T4"].map(x=>`<th class="num">${x}</th>`).join("")}</tr></thead><tbody>`+
+    SV_SECT.map(x=>`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>`<td class="num"><input type="number" min="0" max="15" data-cnt="${x.k}" data-t="${t}" value="${C[t][x.k]||0}" style="width:52px"></td>`).join("")}</tr>`).join("")+
+    `<tr><td class="note">Volants</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>(m.q||[])[t]==="vol").length}</td>`).join("")}</tr>`+
+    `<tr><td class="note">Sans répartition (—)</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>svMovable(m)&&!((m.q||[])[t])).length}</td>`).join("")}</tr></tbody></table>`}
+function svSetCount(k,t,want){
+  const v=svc(), setQ=(m,val)=>{m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[t]=val}, moves=[];
+  const inK=()=>v.team.filter(m=>svMovable(m)&&(m.q||[])[t]===k), hab=m=>(m.sectors||[]).includes(k);
+  // augmenter : MAR habilités dans k, d'abord sans répartition, puis pris dans le secteur qui en a le plus
+  while(inK().length<want){const C=svCounts(t);
+    const c=v.team.filter(m=>svMovable(m)&&hab(m)&&(m.q||[])[t]!==k&&(m.q||[])[t]!=="vol").sort((a,b)=>(!!((a.q||[])[t])-!!((b.q||[])[t]))||((C[(b.q||[])[t]]||0)-(C[(a.q||[])[t]]||0))||a.name.localeCompare(b.name))[0];
+    if(!c) break; moves.push(`${c.name} : ${qLabel((c.q||[])[t]||"")} → ${qLabel(k)}`); setQ(c,k)}
+  // diminuer : le MAR va dans un autre de ses secteurs, sinon Volant
+  while(inK().length>want){const C=svCounts(t), m=inK().sort((a,b)=>((b.sectors||[]).length-(a.sectors||[]).length)||a.name.localeCompare(b.name))[0];
+    const alt=(m.sectors||[]).filter(x=>x!==k&&x!=="rea").sort((a,b)=>(C[a]||0)-(C[b]||0))[0]||"vol";
+    moves.push(`${m.name} : ${qLabel(k)} → ${qLabel(alt)}`); setQ(m,alt)}
+  return {moves,got:inK().length};
+}
 // Optimisation de la répartition d'un trimestre (recherche locale sur les MAR non fixés)
 function svOptCost(from,n){let a=0,last=0; const L=new Set(svc().team.filter(m=>m.last).map(m=>m.name)), per={};
   svPlan(from,n,true).forEach(w=>w.days.forEach(d=>{a+=d.alerts.length; Object.entries(d.assign).forEach(([k,l])=>{per[k]=(per[k]||0)+l.length; l.forEach(x=>{if(L.has(x)) last++})})}));
@@ -2624,34 +2648,38 @@ async function svOptimize(y,t){
   // MAR concernés : hors roulement, hors « En dernier », habilités dans au moins 2 secteurs ; choix parmi leurs secteurs
   const cand=v.team.filter(m=>m.name&&!svIsRot(m)&&!m.last&&(m.q||[])[t]!=="vol").map(m=>({m,orig:(m.q||[])[t]||"",origArr:m.q?m.q.slice():null,opts:[...new Set([...(m.sectors||[]),(m.q||[])[t]||""].filter(x=>x&&x!=="reabloc"&&x!=="vol"))]})).filter(c=>c.opts.length>1||(c.opts.length===1&&c.opts[0]!==c.orig));
   const setQ=(m,val)=>{m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[t]=val};
-  const before=svOptCost(from,n); let best=before.cost, steps=0, total=cand.reduce((a,c)=>a+c.opts.length,0)*2;
+  const cnt0=svCounts(t); const before=svOptCost(from,n); let best=before.cost, steps=0, total=cand.reduce((a,c)=>a+c.opts.length,0)*2;
   try{
     for(let pass=0;pass<2;pass++){let improved=false;
       for(const c of cand){let cur=(c.m.q||[])[t]||"";
         for(const o of c.opts){ if(o===cur) continue; setQ(c.m,o); const x=svOptCost(from,n).cost; steps++;
-          if(x<best){best=x; cur=o; improved=true} else setQ(c.m,cur);
+          if(x<best||(cur===""&&x<=best)){if(x<best) improved=true; best=x; cur=o} else setQ(c.m,cur);   // un MAR sans répartition reçoit un secteur, même à résultat égal
           if(steps%4===0){prog.textContent=`Recherche… ${Math.min(99,Math.round(steps/total*100))} %`; await new Promise(r=>setTimeout(r,0))}}}
       if(!improved) break}
     const after=svOptCost(from,n);
-    return {y,t,before,after,changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||""})).filter(c=>c.from!==c.to)};
+    return {y,t,before,after,cnt0,cnt1:svCounts(t),changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||""})).filter(c=>c.from!==c.to)};
   }finally{ cand.forEach(c=>{if(c.origArr) c.m.q=c.origArr; else delete c.m.q}) }   // rien n'est modifié avant « Appliquer »
 }
 const qLabel=q=>q==="vol"?"Volant":q==="reabloc"?"Réa / bloc":q?svSectLabel(q):"—";
 document.getElementById("optRun").onclick=async e=>{const [y,t]=document.getElementById("optTri").value.split("-").map(Number), out=document.getElementById("optRes"), prog=document.getElementById("optProg");
   e.target.disabled=true; out.innerHTML=""; optProp=null;
   try{ const r=await svOptimize(y,t); optProp=r; prog.textContent="";
-    const B=r.before, A=r.after, sect=SV_SECT.filter(x=>B.per[x.k]||A.per[x.k]);
+    const B=r.before, A=r.after, sect=SV_SECT.filter(x=>B.per[x.k]||A.per[x.k]||r.cnt0[x.k]||r.cnt1[x.k]);
     out.innerHTML=`<table class="list" style="width:auto;margin-top:10px"><thead><tr><th>T${t+1} ${y}</th><th class="num">Actuelle</th><th class="num">Proposée</th></tr></thead><tbody>
       <tr><td>Alertes (secteurs ou consultations non couverts)</td><td class="num">${B.alerts}</td><td class="num"><strong>${A.alerts}</strong></td></tr>
       <tr><td>Jours des MAR « En dernier »</td><td class="num">${B.last}</td><td class="num"><strong>${A.last}</strong></td></tr>
-      ${sect.map(x=>`<tr><td>MAR par jour en moyenne : ${x.l}</td><td class="num">${B.per[x.k]||0}</td><td class="num">${A.per[x.k]||0}</td></tr>`).join("")}</tbody></table>`+
-      (r.changes.length?`<table class="list" style="width:auto;margin-top:10px"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th></tr></thead><tbody>${r.changes.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer cette répartition</button>`
+      ${sect.map(x=>{const c0=r.cnt0[x.k]||0, c1=r.cnt1[x.k]||0; return `<tr><td><strong>${x.l}</strong> : MAR répartis <small class="note">(MAR par jour en moyenne)</small></td><td class="num">${c0} <small class="note">(${B.per[x.k]||0})</small></td><td class="num"><strong${c1!==c0?' style="color:var(--accent)"':""}>${c1}</strong> <small class="note">(${A.per[x.k]||0})</small></td></tr>`}).join("")}</tbody></table>`+
+      (r.changes.length?`<table class="list" style="width:auto;margin-top:10px"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th></tr></thead><tbody>${r.changes.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer ces nombres de MAR</button>`
         :`<p class="note">La répartition actuelle est déjà la meilleure trouvée pour ce trimestre.</p>`);
   }catch(err){prog.textContent="Erreur pendant l'optimisation."}
   e.target.disabled=false};
+document.getElementById("svCnt").addEventListener("change",e=>{const k=e.target.dataset.cnt; if(!k) return; e.stopPropagation(); const t=+e.target.dataset.t, want=Math.max(0,Math.round(+e.target.value||0));
+  const r=svSetCount(k,t,want); save(); setTimeout(renderSvc,0);   // rendu différé (évite de remplacer le champ pendant sa sortie)
+  if(!r.moves.length&&r.got===want) return;
+  document.getElementById("svCntMsg").textContent=`T${t+1} · ${svSectLabel(k)} : ${r.got} MAR`+(r.got!==want?` (${want} demandés : pas assez de MAR habilités dans ce secteur ; cochez ou importez leurs secteurs)`:"")+(r.moves.length?`. Changements : ${r.moves.join(" ; ")}.`:".")},true);
 document.getElementById("optRes").addEventListener("click",e=>{if(e.target.id!=="optApply"||!optProp) return; const v=svc(), r=optProp;
   r.changes.forEach(c=>{const m=v.team.find(x=>x.name===c.name); if(!m) return; m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[r.t]=c.to});
-  save(); renderSvc(); document.getElementById("optRes").innerHTML=`<p class="note" style="color:var(--accent);font-weight:700">Répartition du T${r.t+1} ${r.y} appliquée (${r.changes.length} MAR). Pensez à régénérer le planning de ce trimestre s'il était déjà généré.</p>`; optProp=null});
+  save(); renderSvc(); document.getElementById("optRes").innerHTML=`<p class="note" style="color:var(--accent);font-weight:700">Nombres de MAR du T${r.t+1} ${r.y} appliqués (${r.changes.length} MAR déplacés). Pensez à régénérer le planning de ce trimestre s'il était déjà généré.</p>`; optProp=null});
 // Planning par secteur (à partir du calcul du service complet)
 function renderSector(){
   const sel=document.getElementById("secK"), k0=sel.value; sel.innerHTML=SV_SECT.map(x=>`<option value="${x.k}">${x.l}</option>`).join(""); sel.value=k0||"rea";
