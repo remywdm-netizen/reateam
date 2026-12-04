@@ -68,10 +68,18 @@ Le site a 5 onglets : **Planning** (vues par MAR, par poste et **service complet
 Cet écran génère, semaine par semaine et à la journée, le planning de tout le service à partir des indisponibilités de chacun.
 
 - **Équipe** : saisie dans l'écran ou importée en CSV (`MAR;Quotité;Secteurs;Spécificités`). Pour chaque MAR, on indique ses secteurs possibles (réanimation, endoscopies, viscéral, ortho, ORL/ophtalmo, cardio/radio inter., maternité, pédiatrie) et ses spécificités (ex. « Pédia »). Un secteur peut exiger une spécificité : la pédiatrie exige « Pédia » par défaut.
-- **Salles et consultations** : nombre de salles (ou de postes) par jour et par secteur, et nombre de MAR par salle. La sécurité au bloc est de 1 MAR pour 2 salles. S'y ajoute le nombre de consultations de l'après-midi par jour.
+- **Salles et consultations** : nombre de salles (ou de postes) par jour et par secteur, et nombre de salles par MAR (sécurité au bloc : 1 MAR pour 2 salles ; réa, endoscopie et maternité : 1 MAR par poste). Par défaut : viscéral 5 salles, ortho 2, ORL 2, cardio/radio 1, endoscopie 3, maternité 1, réa 3. Consultations par jour avec leur horaire (vide = après-midi ; « matin » ou « 10h-12h » = le matin). Par défaut :
+  - viscéral : 2 le lundi, 1 du mardi au jeudi ;
+  - endoscopie : 2 le lundi, 1 le mardi et le mercredi, 2 le jeudi ;
+  - ortho : mardi et mercredi après-midi, vendredi 10h-12h ;
+  - ORL : le matin, du mardi au vendredi ;
+  - maternité : mardi et jeudi matin ;
+  - cardio/radio : mercredi et jeudi après-midi (ligne POLY/INTER de la trame).
+
+  Un consultant du matin est au bloc l'après-midi, et inversement. Le bloc garde 1 MAR pour 2 salles à chaque demi-journée.
 - **Indisponibilités du service** : import CSV au format habituel (`MAR;Du;Au;Motif;Commentaire`). Celles des 5 MAR réa/endo saisies dans l'onglet Indisponibilités sont aussi prises en compte.
 - **Ordre de génération** :
-  1. Réanimation et endoscopie sont reprises en priorité du planning réa/endo. S'il y manque un MAR (renfort extérieur, ou endoscopie non planifiée après avril), un MAR habilité de l'équipe le remplace.
+  1. La réanimation est reprise en priorité du planning réa (R1, R2, extérieur réa). S'il y manque un MAR (renfort), un MAR habilité de l'équipe le remplace. L'endoscopie est générée avec l'équipe d'endoscopie, ou reprise du planning réa/endo si l'option est cochée.
   2. Chaque secteur reçoit ensuite 1 MAR pour 2 salles, plus les MAR qui feront ses consultations l'après-midi. Ceux-ci sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi.
   3. À chaque étape, le secteur le plus tendu reçoit le MAR le moins polyvalent. Les affectations et les consultations sont équilibrées sur l'année, selon la quotité.
   4. Les MAR non affectés sont indiqués comme disponibles.
