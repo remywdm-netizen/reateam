@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · R1 avec absence</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · équipe par trimestre</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -315,7 +315,7 @@ header{position:relative}
   <div id="svOut"></div>
   <details class="panel" id="svTeamBox">
     <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
-    <p class="note"><strong>Répartition par trimestre</strong> (menus T1 à T4) : le secteur où travaille le MAR pendant le trimestre, ou « Volant ». Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les MAR habilités (cases cochées : secteurs où le MAR peut aussi remplacer). « — » : selon les cases cochées seulement. Spécificités (ex. « Pédia ») : un secteur qui exige une spécificité n'est confié qu'aux MAR qui l'ont. Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies » ; T1 à T4 facultatifs : un secteur ou « Volant »).</p>
+    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. La quotité, les secteurs où le MAR peut remplacer et ses spécificités (ex. « Pédia ») viennent du fichier importé (survol du nom pour les voir). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
       <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
@@ -2339,7 +2339,7 @@ const svQuarter=m=>svQ>=0&&m.q?m.q[svQ]||"":"";
 function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m);
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k);
   if(svPhase===1&&q&&q!=="vol") return q===k;
-  return q===k||(m.sectors||[]).includes(k)}
+  return q===k||q==="vol"||(m.sectors||[]).includes(k)}
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
   const v=svc(), team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
@@ -2453,11 +2453,11 @@ function renderSvc(){
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
-  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th><th class="num">Quotité %</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th style="font-size:.8em">Répartition ${x}</th>`).join("")}${SV_SECT.map(x=>`<th class="num" style="font-size:.75em" title="Peut aussi remplacer dans ce secteur">${x.l}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
-    v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px"></td><td class="num"><input type="number" data-sv="rate" data-i="${i}" value="${m.rate||100}" min="10" max="100" step="10" style="width:60px"></td>`+
-      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}" style="font-size:.85em">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
-      SV_SECT.map(x=>`<td class="num"><input type="checkbox" data-sv="sect" data-k="${x.k}" data-i="${i}"${(m.sectors||[]).includes(x.k)?" checked":""}></td>`).join("")+
-      `<td><input data-sv="specs" data-i="${i}" value="${esc((m.specs||[]).join(", "))}" placeholder="ex. Pédia" style="width:110px"></td><td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
+  // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
+  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th></th></tr></thead><tbody>`+
+    v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}"></td>`+
+      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
+      `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
   // besoins
   document.getElementById("svNeeds").innerHTML=`<table class="list"><thead><tr><th>Secteur</th>${DAYS.slice(0,5).map(x=>`<th class="num">${x}</th>`).join("")}<th class="num">Salles par MAR</th><th>Spécificité exigée</th></tr></thead><tbody>`+
