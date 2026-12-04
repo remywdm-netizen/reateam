@@ -201,11 +201,10 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · import Excel</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · indispos unifiées</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
-    <button role="tab" data-tab="indispo" aria-selected="false">Indisponibilités</button>
     <button role="tab" data-tab="recap" aria-selected="false">Récapitulatifs</button>
     <button role="tab" data-tab="params" aria-selected="false">Paramètres</button>
   </nav>
@@ -299,9 +298,38 @@ header{position:relative}
 </section>
 
 <!-- INDISPONIBILITÉS -->
-<section id="tab-indispo" hidden>
+<!-- (onglet Indisponibilités retiré : tout est dans Planning › Service complet) -->
+
+<!-- PARAMÈTRES -->
+<!-- SERVICE : planning de tout le service -->
+<section id="tab-service" hidden>
+  <div class="toolbar">
+    <label>Semaine du<input type="date" id="svFrom"></label>
+    <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option></select></label>
+    <button class="btn" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
+  </div>
+  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités et paramétrage (équipe, salles, consultations) en bas de page.</p>
+  <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
+  <div id="svOut"></div>
+  <details class="panel" id="svTeamBox">
+    <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
+    <p class="note">Cochez pour chaque MAR les secteurs où il peut travailler, et ajoutez ses spécificités (ex. « Pédia ») : un secteur qui exige une spécificité (voir Besoins) n'est confié qu'aux MAR qui l'ont. Import possible d'un fichier CSV : <code>MAR;Quotité;Secteurs;Spécificités</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies »).</p>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn small" id="svAdd">Ajouter un MAR</button>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+      <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
+    </div>
+    <div class="scroll"><div id="svTeam"></div></div>
+  </details>
+  <details class="panel">
+    <summary style="cursor:pointer;font-weight:700">Salles et consultations par jour</summary>
+    <div class="scroll"><div id="svNeeds"></div></div>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
+  </details>
   <div class="panel">
-    <h2>Ajouter une indisponibilité</h2>
+    <h2>Indisponibilités</h2>
+    <p class="note">Une seule liste pour tout le service. Les absences des 5 MAR du roulement (et de l'extérieur / AFR) sont aussi prises en compte par le planning réa / endoscopie. Import d'un fichier CSV ou Excel : <code>MAR;Du;Au;Motif;Commentaire</code> (dates AAAA-MM-JJ ou JJ/MM/AAAA, ou dates Excel).</p>
     <div class="row">
       <label>MAR<select id="iWho"></select></label>
       <label>Du<input type="date" id="iFrom"></label>
@@ -313,6 +341,19 @@ header{position:relative}
       <button class="btn" id="iAdd">Ajouter</button>
     </div>
     <p class="note" id="iMsg" role="status"></p>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">Indisponibilités enregistrées</h2>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer un fichier (CSV ou Excel)
+        <input type="file" id="iImport" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </label>
+      <label style="flex-direction:row;align-items:center;gap:6px">Filtrer
+        <select id="iFilter"><option value="">Tous les MAR</option></select>
+      </label>
+    </div>
+    <p class="note" id="iImpMsg" role="status"></p>
+    <div class="scroll"><div id="iList"></div></div>
   </div>
   <details class="panel">
     <summary style="cursor:pointer;font-weight:700">Desiderata de réa 1</summary>
@@ -345,67 +386,15 @@ header{position:relative}
     <div class="scroll"><div id="oList"></div></div>
     <p class="note" id="oMsg" role="status"></p>
   </details>
-  <div class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">Indisponibilités enregistrées</h2>
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer un fichier (CSV ou Excel)
-        <input type="file" id="iImport" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-      </label>
-      <label style="flex-direction:row;align-items:center;gap:6px">Filtrer
-        <select id="iFilter"><option value="">Tous les MAR</option></select>
-      </label>
-    </div>
-    <p class="note" id="iImpMsg" role="status"></p>
-    <div class="scroll"><div id="iList"></div></div>
-  </div>
-  <div class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">Compteur annuel</h2>
+  <details class="panel">
+    <summary style="cursor:pointer;font-weight:700">Compteur annuel des 5 MAR réa / endo</summary>
+    <div class="row" style="justify-content:space-between;margin:10px 0">
       <label style="flex-direction:row;align-items:center;gap:6px">Année
         <select id="cYear"></select>
       </label>
     </div>
     <div class="scroll"><div id="cTable"></div></div>
     <p class="note">Jours ouvrés (lundi au vendredi) saisis par motif. Le quota de temps partiel est calculé au prorata des jours ouvrés de l'année : 10 % pour 0,9 (soit 2 jours en cycle A et 3 en cycle B), 20 % pour 0,8 (soit 5 jours par cycle). Les jours fériés ne sont pas déduits.</p>
-  </div>
-</section>
-
-<!-- PARAMÈTRES -->
-<!-- SERVICE : planning de tout le service -->
-<section id="tab-service" hidden>
-  <div class="toolbar">
-    <label>Semaine du<input type="date" id="svFrom"></label>
-    <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option></select></label>
-    <button class="btn" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
-  </div>
-  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Paramétrage (équipe, salles, consultations, indisponibilités) en bas de page.</p>
-  <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
-  <div id="svOut"></div>
-  <details class="panel" id="svTeamBox">
-    <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
-    <p class="note">Cochez pour chaque MAR les secteurs où il peut travailler, et ajoutez ses spécificités (ex. « Pédia ») : un secteur qui exige une spécificité (voir Besoins) n'est confié qu'aux MAR qui l'ont. Import possible d'un fichier CSV : <code>MAR;Quotité;Secteurs;Spécificités</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies »).</p>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn small" id="svAdd">Ajouter un MAR</button>
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
-      <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
-    </div>
-    <div class="scroll"><div id="svTeam"></div></div>
-  </details>
-  <details class="panel">
-    <summary style="cursor:pointer;font-weight:700">Salles et consultations par jour</summary>
-    <div class="scroll"><div id="svNeeds"></div></div>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
-  </details>
-  <details class="panel">
-    <summary style="cursor:pointer;font-weight:700">Indisponibilités du service</summary>
-    <p class="note">Import d'un fichier CSV au format des indisponibilités : <code>MAR;Du;Au;Motif;Commentaire</code> (dates AAAA-MM-JJ ou JJ/MM/AAAA). Les indisponibilités des MAR du planning réa / endoscopie saisies dans l'onglet Indisponibilités sont aussi prises en compte.</p>
-    <div class="row">
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer des indisponibilités (CSV ou Excel)<input type="file" id="svIndImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
-      <button class="btn small danger" id="svIndClear">Tout effacer</button>
-    </div>
-    <p class="note" id="svIndMsg" role="status"></p>
-    <div class="scroll"><div id="svInd"></div></div>
   </details>
 </section>
 
@@ -505,8 +494,11 @@ function load(){
   if(!state||!state.start){state={start:DEFAULT_START,names:{...DEFAULT_NAMES},indispos:[]}}
   // Mise en place du planning au 4 janvier 2027 : appliquée une fois aux navigateurs qui avaient une autre date
   if(!state.startInit){state.start=DEFAULT_START; state.startInit=DEFAULT_START}
-  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{};
+  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd();
 }
+const rotJ=n=>[1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===String(n||"").trim().toUpperCase());
+function migrateInd(){const v=state.svc; if(!v||!v.ind) return; v.ind=v.ind.filter(x=>{const j=rotJ(x.who); if(!j) return true;
+  if(!state.indispos.some(y=>+y.who===j&&y.from===x.from&&y.to===x.to)) state.indispos.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),who:j,from:x.from,to:x.to,motif:x.motif||"Congé",note:x.note||""}); return false})}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){} if(typeof cloudChanged==="function") cloudChanged()}
 const nm=j=>state.names[j]||("MAR "+j);
 
@@ -1690,10 +1682,12 @@ document.getElementById("printBtn").onclick=()=>window.print();
 /* ---------- Indisponibilités ---------- */
 function fillSelects(){
   const opts=[1,2,3,4,5,6,7,8].map(j=>`<option value="${j}">${esc(nm(j))} (${QUOT[j]})</option>`).join("");
-  document.getElementById("iWho").innerHTML=opts;
+  const team=(((state.svc||{}).team)||[]).map(m=>m.name).filter(n=>n&&!rotJ(n)).sort((a,b)=>a.localeCompare(b));
+  const sopts=team.map(n=>`<option value="n:${esc(n)}">${esc(n)}</option>`).join("");
+  const iw=document.getElementById("iWho"), iv=iw.value; iw.innerHTML=opts+(sopts?`<optgroup label="Équipe du service">${sopts}</optgroup>`:""); if(iv) iw.value=iv;
   const dw=document.getElementById("dWho"), dv=dw.value; dw.innerHTML=[1,2,3,4,5].map(j=>`<option value="${j}">${esc(nm(j))} (${QUOT[j]})</option>`).join(""); if(dv) dw.value=dv;
   const f=document.getElementById("iFilter"), v=f.value;
-  f.innerHTML=`<option value="">Tous les MAR</option>`+opts; f.value=v;
+  f.innerHTML=`<option value="">Tous les MAR</option>`+opts+sopts; f.value=v;
 }
 /* ---------- Compteur annuel ---------- */
 const RATE={1:1,2:.9,3:.9,4:.8,5:.8};
@@ -1922,11 +1916,12 @@ document.getElementById("dList").onclick=e=>{const id=e.target.dataset.deldesir;
   save(); renderIndispo(); renderPlanning();};
 function renderIndispo(){
   renderCounter(); renderDesirs();
-  const f=document.getElementById("iFilter").value;
-  const list=state.indispos.filter(i=>!f||i.who==f).sort((a,b)=>a.from.localeCompare(b.from));
-  if(!list.length){document.getElementById("iList").innerHTML=`<p class="empty">Aucune indisponibilité saisie. Utilisez le formulaire ci-dessus pour en ajouter une.</p>`;return}
-  document.getElementById("iList").innerHTML=`<table class="list"><thead><tr><th>MAR</th><th>Du</th><th>Au</th><th>Jours ouvrés</th><th>Motif</th><th>Commentaire</th><th></th></tr></thead><tbody>`+
-   list.map(i=>`<tr><td><strong>${esc(nm(+i.who))}</strong></td><td>${fmtLong.format(parse(i.from))}</td><td>${fmtLong.format(parse(i.to))}</td><td>${workdays(i.from,i.to)}</td><td>${esc(i.motif)}</td><td>${esc(i.note||"")}</td><td><button class="btn small danger" data-del="${i.id}">Supprimer</button></td></tr>`).join("")+`</tbody></table>`;
+  fillSelects(); const f=document.getElementById("iFilter").value;
+  const list=[...state.indispos.filter(i=>!f||i.who==f).map(i=>({...i,name:nm(+i.who),del:`data-del="${i.id}"`})),
+    ...svc().ind.map((i,k)=>({...i,name:i.who,del:`data-delsv="${k}"`})).filter(i=>!f||f==="n:"+i.name)].sort((a,b)=>a.from.localeCompare(b.from)||a.name.localeCompare(b.name));
+  if(!list.length){document.getElementById("iList").innerHTML=`<p class="empty">Aucune indisponibilité saisie. Utilisez le formulaire ci-dessus ou importez un fichier.</p>`;return}
+  document.getElementById("iList").innerHTML=`<p class="note">${list.length} indisponibilité(s)</p><table class="list"><thead><tr><th>MAR</th><th>Du</th><th>Au</th><th>Jours ouvrés</th><th>Motif</th><th>Commentaire</th><th></th></tr></thead><tbody>`+
+   list.map(i=>`<tr><td><strong>${esc(i.name)}</strong></td><td>${fmtLong.format(parse(i.from))}</td><td>${fmtLong.format(parse(i.to))}</td><td>${workdays(i.from,i.to)}</td><td>${esc(i.motif)}</td><td>${esc(i.note||"")}</td><td><button class="btn small danger" ${i.del}>Supprimer</button></td></tr>`).join("")+`</tbody></table>`;
 }
 function workdays(a,b){let n=0;for(let d=parse(a);d<=parse(b);d=addDays(d,1)){const g=d.getDay();if(g&&g<6)n++}return n}
 // Ajoute une indisponibilité après contrôle de la 1re semaine de réa ; renvoie {ok, msg}
@@ -1939,10 +1934,13 @@ function addIndispo(who,from,to,motif,note){
     (hits.length?` Attention : ${nm(who)} est en 1re semaine de réa la semaine du ${sem}. Une proposition d'échange de la période de réa s'affiche dans le planning.`:"")};
 }
 document.getElementById("iAdd").onclick=()=>{
-  const who=+document.getElementById("iWho").value, from=document.getElementById("iFrom").value;
+  const wv=document.getElementById("iWho").value, who=+wv, from=document.getElementById("iFrom").value;
   let to=document.getElementById("iTo").value||from; const msg=document.getElementById("iMsg");
   if(!from){msg.textContent="Indiquez au moins la date de début.";return}
   if(to<from){msg.textContent="La date de fin précède la date de début : corrigez l'une des deux.";return}
+  if(wv.startsWith("n:")){const name=wv.slice(2), motif=document.getElementById("iMotif").value;
+    svc().ind.push({who:name,from,to,motif,note:document.getElementById("iNote").value.trim()}); save();
+    msg.textContent=`${motif} ajouté pour ${name} (${workdays(from,to)} jour(s) ouvré(s)).`; document.getElementById("iNote").value=""; renderIndispo(); renderSvc(); return}
   const r=addIndispo(who,from,to,document.getElementById("iMotif").value,document.getElementById("iNote").value.trim());
   msg.textContent=r.msg; if(!r.ok) return;
   document.getElementById("iNote").value=""; renderIndispo(); renderPlanning();
@@ -1959,7 +1957,7 @@ document.getElementById("weeks").onclick=e=>{
     const rec=state.indispos.find(i=>+i.who===j&&i.from===di&&i.to===di&&i.motif==="Récupération"), other=indispoOn(j,di);
     if(rec){ if(!confirm(`Retirer la récupération de ${nm(j)} le ${day} ?`)) return;
       state.indispos=state.indispos.filter(i=>i!==rec); save(); msg.textContent=`Récupération de ${nm(j)} le ${day} retirée.`}
-    else if(other){msg.textContent=`${nm(j)} est déjà indisponible le ${day} (${other.motif}). Modifiez-la dans l'onglet Indisponibilités.`;return}
+    else if(other){msg.textContent=`${nm(j)} est déjà indisponible le ${day} (${other.motif}). Modifiez-la dans Planning › Service complet.`;return}
     else{ if(firstReaHits(j,di,di).length){msg.textContent=addIndispo(j,di,di,"Récupération","").msg;return}
       if(!confirm(`Ajouter une récupération pour ${nm(j)} le ${day} ?`)) return;
       const r=addIndispo(j,di,di,"Récupération",""); msg.textContent=r.msg; if(!r.ok) return}
@@ -1973,8 +1971,9 @@ document.getElementById("weeks").onclick=e=>{
   if(b.dataset.unreaswap){const id=b.dataset.unreaswap; state.reaSwaps=state.reaSwaps.filter(x=>x.id!==id&&x.comp!==id); save(); renderPlanning()}
   if(b.dataset.unswap){state.swaps=state.swaps.filter(x=>x.id!==b.dataset.unswap); save(); renderPlanning()}
 };
-document.getElementById("iList").onclick=e=>{const id=e.target.dataset.del; if(!id) return;
-  state.indispos=state.indispos.filter(i=>i.id!==id); save(); renderIndispo(); renderPlanning();};
+document.getElementById("iList").onclick=e=>{const id=e.target.dataset.del, k=e.target.dataset.delsv;
+  if(id) state.indispos=state.indispos.filter(i=>i.id!==id); else if(k!=null) svc().ind.splice(+k,1); else return;
+  save(); renderIndispo(); renderPlanning(); renderSvc()};
 document.getElementById("iFilter").onchange=renderIndispo;
 
 /* ---------- Import d'indisponibilités (ajout, sans remplacer) ---------- */
@@ -1987,20 +1986,22 @@ function importIndispos(text){
   const date=v=>{v=(v||"").trim().replace(/^"|"$/g,""); let m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) return v;
     m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:null};
   const who=v=>{v=(v||"").trim().replace(/^"|"$/g,"").toUpperCase(); return [1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===v)};
-  let add=0,dup=0; const err=[], first=[];
+  let add=0,dup=0,sadd=0; const err=[], first=[];
   lines.forEach((l,i)=>{
     const c=l.split(sep).map(x=>x.trim().replace(/^"|"$/g,""));
     if(i===0&&/mar|médecin|nom/i.test(c[0])&&!date(c[1])) return;   // en-tête
     const j=who(c[0]), from=date(c[1]), to=date(c[2])||from;
-    if(!j||!from||to<from){err.push(`ligne ${i+1}`);return}
+    if(!c[0]||!from||to<from){err.push(`ligne ${i+1}`);return}
+    if(!j){const v=svc(); if(v.ind.some(x=>svKey(x.who)===svKey(c[0])&&x.from===from&&x.to===to)){dup++;return}
+      v.ind.push({who:c[0],from,to,motif:c[3]||"Congé",note:c[4]||""}); sadd++; return}
     const motif=motifs.find(m=>m.toLowerCase()===(c[3]||"").toLowerCase())||(c[3]?"Autre":"Congé");
     if(state.indispos.some(x=>+x.who===j&&x.from===from&&x.to===to&&x.motif===motif)){dup++;return}
     state.indispos.push({id:Date.now().toString(36)+"i"+i,who:j,from,to,motif,note:c[4]||""}); add++;
     if(firstReaHits(j,from,to).length) first.push(`${nm(j)} (${fmt.format(parse(from))})`);
   });
-  save(); renderIndispo(); renderPlanning();
-  return `${add} indisponibilité${add>1?"s":""} ajoutée${add>1?"s":""}`+(dup?`, ${dup} déjà présente${dup>1?"s":""}`:"")+(err.length?`, ${err.length} ligne${err.length>1?"s":""} ignorée${err.length>1?"s":""} (MAR inconnu ou date invalide : ${err.join(", ")})`:"")+"."+
-    (first.length?` En 1re semaine de réa : ${first.join(", ")} ; voir les propositions d'échange dans le planning, puis « Régénérer le planning ».`:"");
+  add+=sadd; save(); renderIndispo(); renderPlanning(); if(typeof renderSvc==="function") renderSvc();
+  return `${add} indisponibilité${add>1?"s":""} ajoutée${add>1?"s":""}`+(dup?`, ${dup} déjà présente${dup>1?"s":""}`:"")+(err.length?`, ${err.length} ligne${err.length>1?"s":""} ignorée${err.length>1?"s":""} (date invalide : ${err.join(", ")})`:"")+"."+
+    (first.length?` En 1re semaine de réa : ${first.join(", ")} ; voir les propositions d'échange dans le planning réa.`:"");
 }
 // Lecture d'un fichier d'import : CSV tel quel, ou Excel (.xlsx) converti en lignes « ; » (toutes les feuilles ;
 // les dates Excel deviennent AAAA-MM-JJ ; les lignes sans contenu et les en-têtes répétés sont écartés)
@@ -2141,7 +2142,7 @@ function renderRules(){
       `Congé, garde ou maladie en 1re semaine de réa : le planning propose d'abord d'échanger la semaine 1 de l'absent avec la semaine 2 du MAR suivant (inversion du relais, sans déséquilibre). Sinon, un MAR en endoscopie fait la seule semaine 1 de l'absent (qui garde sa semaine 2), ou les 2 semaines si l'absence continue. Un rééquilibrage est ensuite proposé dans l'année.`,
       `Équilibre vérifié sur l'année (semaines ISO) en décomptant uniquement les 1res semaines de réa et les consultations lib de chaque MAR, indépendamment du temps de travail (sauf pour un MAR coché « au prorata » dans Paramètres, dont la part de 1res semaines de réa suit son temps de travail). Après un échange, le rééquilibrage rend une 1re semaine de réa dans l'année. On évite qu'un MAR enchaîne 3 semaines de réa ou plus.`,
       `Consultation lib impossible : un MAR du roulement en endoscopie ce jour-là et libre pour le bloc suivant est proposé. À défaut, deux possibilités (MAR en 2e semaine de réa ou AFR) sont simulées, et celle qui a le moins de conséquences est recommandée. Les autres consultations sont à confier à un extérieur.`,
-      `Desiderata de réa 1 (onglet Indisponibilités, ou clic sur la case du MAR dans la vue annuelle) : semaines où un MAR souhaite être, ou ne pas être, en 1re semaine de réa. S'il le faut, un échange est proposé (inversion du relais de préférence, sinon échange des 2 semaines de réa puis rééquilibrage) et appliqué par « Régénérer », sauf s'il fait enchaîner 3 semaines de réa. Un desiderata ne passe jamais avant une absence, et les autres échanges le respectent.`,
+      `Desiderata de réa 1 (Planning › Service complet, ou clic sur la case du MAR dans la vue annuelle) : semaines où un MAR souhaite être, ou ne pas être, en 1re semaine de réa. S'il le faut, un échange est proposé (inversion du relais de préférence, sinon échange des 2 semaines de réa puis rééquilibrage) et appliqué par « Régénérer », sauf s'il fait enchaîner 3 semaines de réa. Un desiderata ne passe jamais avant une absence, et les autres échanges le respectent.`,
       `Au plus ${R1_MAX} semaines de R1 (1re semaine de réa) par MAR sur 10 semaines consécutives. Les échanges proposés (absences, desiderata, rééquilibrages) la respectent ; s'il n'y a pas d'autre solution, l'échange est proposé avec un avertissement mais n'est pas appliqué par « Régénérer ». Un dépassement est signalé en alerte critique.`,
       `Le planning de réa 1 est figé : il n'est plus généré ni optimisé, et « Régénérer le planning » ne modifie plus les R1 (seulement les consultations, blocs et appoints). Les changements se font à la main dans la Vue annuelle : « Échanger ce R1 avec une autre semaine », « Mettre en R1 (manuel) », « Mettre en R2 (manuel) ». Les règles (absence en R1, semaines d'affilée, maximum de R1, plafonds) restent contrôlées et signalées en alerte.`,
       `R1 imposé manuellement : clic sur la case d'un MAR dans la vue annuelle, « Mettre en R1 (manuel) » (impossible si le MAR est absent cette semaine). Le planning passe en positionnement libre ; les autres semaines ne changent que si une règle l'exige (absence en R1, 3 semaines de réa d'affilée, plus de ${R1_MAX} R1 sur 10 semaines). Un R1 imposé n'est jamais modifié par les échanges ni par l'optimisation, qui le garde en priorité. Il est marqué d'un astérisque (R1*).`,
@@ -2188,7 +2189,7 @@ document.getElementById("impFile").onchange=e=>{const f=e.target.files[0]; if(!f
   r.readAsText(f); e.target.value="";};
 document.getElementById("resetBtn").onclick=()=>{ if(!confirm((cloudUrl()?"Attention : le stockage en ligne est actif, la réinitialisation sera partagée avec tous les postes.\n\n":"")+"Supprimer toutes les indisponibilités, tous les remplacements et tous les échanges de réa, et remettre les paramètres par défaut ?")) return;
   try{localStorage.removeItem(STORE)}catch(e){} state=null; load(); load2();};
-function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning();}
+function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning();}
 
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
@@ -2210,8 +2211,7 @@ function showTab(t,sub){
   if(sec==="annee") renderAnnual();
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
-  if(sec==="indispo") renderDesirs();
-  if(sec==="service") renderSvc();
+  if(sec==="service"){renderSvc(); renderIndispo()}
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
   if(sec==="planning"){planView=s2; renderPlanning()}
 }
@@ -2379,9 +2379,6 @@ function renderSvc(){
     SV_SECT.map(x=>{const nd=v.needs[x.k]; return `<tr><td>${x.l} <small>(${nd.per>1?"salles":"postes"})</small></td>${[0,1,2,3,4].map(d=>`<td class="num"><input type="number" min="0" max="20" data-svr="${x.k}" data-d="${d}" value="${nd.rooms[d]||0}" style="width:46px" title="${svNeed(x.k,d)} MAR"></td>`).join("")}<td class="num"><input type="number" min="1" max="4" data-svn="per" data-k="${x.k}" value="${nd.per}" style="width:46px"></td><td><input data-svn="spec" data-k="${x.k}" value="${esc(nd.spec||"")}" placeholder="—" style="width:90px"></td></tr>`}).join("")+
     `</tbody></table><table class="list" style="margin-top:10px"><thead><tr><th>Consultations (nombre et horaire)</th>${DAYS.slice(0,5).map(x=>`<th class="num">${x}</th>`).join("")}</tr></thead><tbody>`+
     SV_CONS.map(c=>`<tr><td>${c.l}${c.k==="c_endo"&&v.useEndo?` <span class="note">(planning réa / endo)</span>`:""}</td>${[0,1,2,3,4].map(d=>`<td class="num"><input type="number" min="0" max="4" data-svc="${c.k}" data-d="${d}" value="${(v.cons[c.k]||[])[d]||0}" style="width:44px"${c.k==="c_endo"&&v.useEndo?" disabled":""}><br><input data-svh="${c.k}" data-d="${d}" value="${esc(((v.chours||{})[c.k]||[])[d]||"")}" placeholder="ap-m" title="Horaire : vide = après-midi ; « matin » ou « 10h-12h » = le matin" style="width:64px;margin-top:2px;font-size:.8em"></td>`).join("")}</tr>`).join("")+`</tbody></table>`;
-  // indisponibilités
-  const byWho={}; v.ind.forEach(x=>byWho[x.who]=(byWho[x.who]||0)+1);
-  document.getElementById("svInd").innerHTML=v.ind.length?`<p class="note">${v.ind.length} indisponibilité(s) : ${Object.entries(byWho).map(([w,n])=>`${esc(w)} (${n})`).join(", ")}</p>`:`<p class="empty">Aucune indisponibilité importée pour le service.</p>`;
   // planning
   const out=document.getElementById("svOut");
   if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe du service (en bas de page).</p>`; return}
@@ -2428,14 +2425,6 @@ document.getElementById("svTeamImp").onchange=e=>svReadFile(e.target,txt=>{
     const m=v.team.find(x=>svKey(x.name)===svKey(c[0])), o={name:c[0],rate:+String(c[1]||"100").replace("%","")||100,sectors,specs};
     if(m){Object.assign(m,o); upd++} else {v.team.push(o); add++}});
   save(); renderSvc(); document.getElementById("svTeamBox").open=true; document.getElementById("svMsg").textContent=`Équipe importée : ${add} MAR ajouté(s), ${upd} mis à jour.`});
-document.getElementById("svIndImp").onchange=e=>svReadFile(e.target,txt=>{
-  const v=svc(); let add=0, dup=0, bad=0;
-  const date=x=>{x=(x||"").trim(); let m=x.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) return x; m=x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:null};
-  svLines(txt).forEach((c,i)=>{ if(i===0&&!date(c[1])) return; const from=date(c[1]), to=date(c[2])||from; if(!c[0]||!from||to<from){bad++; return}
-    if(v.ind.some(x=>svKey(x.who)===svKey(c[0])&&x.from===from&&x.to===to)){dup++; return}
-    v.ind.push({who:c[0],from,to,motif:c[3]||"Congé",note:c[4]||""}); add++});
-  save(); renderSvc(); document.getElementById("svIndMsg").textContent=`${add} indisponibilité(s) ajoutée(s)`+(dup?`, ${dup} déjà présente(s)`:"")+(bad?`, ${bad} ligne(s) ignorée(s)`:"")+"."});
-document.getElementById("svIndClear").onclick=()=>{if(!confirm("Effacer toutes les indisponibilités importées pour le service ?")) return; svc().ind=[]; save(); renderSvc()};
 document.getElementById("svXlsx").onclick=async()=>{
   const msg=document.getElementById("svMsg"); msg.textContent="Préparation du fichier Excel…";
   try{
