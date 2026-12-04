@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · supprimer les indispos</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · spécificités réa / pédia</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -400,7 +400,7 @@ header{position:relative}
 <section id="tab-team" hidden>
   <div class="panel" id="svTeamBox">
     <h2>Équipe du service et répartition par trimestre</h2>
-    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. La quotité, les secteurs où le MAR peut remplacer et ses spécificités (ex. « Pédia ») viennent du fichier importé (survol du nom pour les voir). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
+    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. <strong>Spécificités</strong> : Réa (seuls ces MAR, ou ceux répartis en réanimation pour le trimestre, peuvent aller en réa) et Pédia (exigée pour la pédiatrie). La quotité et les autres secteurs où le MAR peut remplacer viennent du fichier importé (survol du nom). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
     <p class="note" id="svTeamMsg" role="status" style="color:var(--accent);font-weight:700"></p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
@@ -2371,6 +2371,7 @@ const svQuarter=m=>svQ>=0&&m.q?m.q[svQ]||"":"";
 function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m);
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k);
   if(svPhase===1&&q&&q!=="vol") return q===k;
+  if(k==="rea") return q==="rea"||(m.sectors||[]).includes("rea");
   return q===k||q==="vol"||(m.sectors||[]).includes(k)}
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
@@ -2486,9 +2487,10 @@ function renderSvc(){
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
   // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
-  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th></th></tr></thead><tbody>`+
+  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
     v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}"></td>`+
       [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
+      `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label></td>`+
       `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
   // besoins
@@ -2513,11 +2515,13 @@ function renderSvc(){
   document.getElementById("svMsg").textContent=nA?`${nA} alerte(s) sur la période (secteurs ou consultations non couverts).`:"Tous les secteurs et consultations sont couverts sur la période.";
 }
 // édition de l'équipe et des besoins
-document.getElementById("tab-service").addEventListener("change",e=>{
+document.querySelector("main").addEventListener("change",e=>{
   const t=e.target, v=svc();
   if(t.dataset.sv){const m=v.team[+t.dataset.i]; if(!m) return;
     if(t.dataset.sv==="name") m.name=t.value.trim(); if(t.dataset.sv==="rate") m.rate=Math.min(100,Math.max(10,+t.value||100));
     if(t.dataset.sv==="sect"){m.sectors=(m.sectors||[]).filter(k=>k!==t.dataset.k); if(t.checked) m.sectors.push(t.dataset.k)}
+    if(t.dataset.sv==="sprea"){m.sectors=(m.sectors||[]).filter(k=>k!=="rea"); if(t.checked) m.sectors.push("rea")}
+    if(t.dataset.sv==="sppedia"){m.specs=(m.specs||[]).filter(x=>!/^p[ée]dia$/i.test(x.trim())); if(t.checked) m.specs.push("Pédia")}
     if(t.dataset.sv==="q"){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t.dataset.t]=t.value}
     if(t.dataset.sv==="specs") m.specs=t.value.split(/[,;/]/).map(x=>x.trim()).filter(Boolean);
     save(); renderSvc(); return}
