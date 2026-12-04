@@ -201,7 +201,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition 2027</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · priorité réa / endo</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -378,7 +378,7 @@ header{position:relative}
     <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option></select></label>
     <button class="btn" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation est reprise en priorité du planning réa (R1, R2, extérieur réa) ; s'il y manque un MAR (renfort), un MAR de l'équipe habilité le remplace. L'endoscopie est générée avec l'équipe d'endoscopie (ou reprise du planning réa / endo, au choix). Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Paramétrage (équipe, salles, consultations, indisponibilités) en bas de page.</p>
+  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Paramétrage (équipe, salles, consultations, indisponibilités) en bas de page.</p>
   <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
   <div id="svOut"></div>
   <details class="panel" id="svTeamBox">
@@ -395,7 +395,7 @@ header{position:relative}
     <summary style="cursor:pointer;font-weight:700">Salles et consultations par jour</summary>
     <div class="scroll"><div id="svNeeds"></div></div>
     <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : reprendre le planning réa / endoscopie (sinon générée avec l'équipe d'endoscopie)</label>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
   </details>
   <details class="panel">
     <summary style="cursor:pointer;font-weight:700">Indisponibilités du service</summary>
@@ -2225,7 +2225,9 @@ function svc(){
   v.team=v.team||[]; v.ind=v.ind||[];
   if(!v.needs||Object.values(v.needs).some(x=>!Array.isArray(x.rooms))) v.needs={};   // ancien format (min / max)
   v.needs={...JSON.parse(JSON.stringify(SV_NEEDS)),...v.needs};
-  v.cons={...JSON.parse(JSON.stringify(SV_CDEF)),...(v.cons||{})}; if(v.useRea==null) v.useRea=true; if(v.useEndo==null) v.useEndo=false;
+  v.cons={...JSON.parse(JSON.stringify(SV_CDEF)),...(v.cons||{})}; if(v.useRea==null) v.useRea=true;
+  // priorité à l'organisation réa / endoscopie des 5 MAR du roulement (réglage appliqué une fois)
+  if(!v.prio5){v.useEndo=true; v.prio5=1} if(v.useEndo==null) v.useEndo=true;
   v.chours={...JSON.parse(JSON.stringify(SV_HDEF)),...(v.chours||{})};
   return v;
 }
@@ -2260,7 +2262,7 @@ function svPlan(from,n){
           if(r==="REA"||r==="REA_CONS") rea.push(nm(j)); if(["ENDO","CONS","CONSX","BLOC"].includes(r)) endo.push(nm(j)); if(["CONS","CONSX","REA_CONS"].includes(r)) cons.push(nm(j))}
         day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x)));
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
-        if(v.useEndo){day.assign.endo=endo; day.cons.c_endo=cons; day.imported.endo=1; day.imported.c_endo=1; endo.forEach(x=>used.add(svKey(x)))}
+        if(v.useEndo&&!W.reaOnly){day.assign.endo=endo; day.cons.c_endo=cons; day.imported.endo=1; day.imported.c_endo=1; endo.forEach(x=>used.add(svKey(x)))}
       }
       team.forEach(mm=>{const a=svAbsent(mm.name,di); if(a) day.absent.push({name:mm.name,motif:a})});
       const absentSet=new Set(day.absent.map(x=>svKey(x.name)));
@@ -2269,6 +2271,10 @@ function svPlan(from,n){
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)); if(!c.length) return null;
         c.sort((a,b)=>score(a)-score(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
+      // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
+      const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
+      if(v.useEndo) for(const mm of pool.filter(x=>R5.has(svKey(x.name)))){ if(day.assign.endo.length>=svNeed("endo",d)+SV_CONS.filter(c=>c.sect==="endo").reduce((a,c)=>a+(day.imported[c.k]?0:((v.cons[c.k]||[])[d]||0)),0)) break;
+        pool=pool.filter(x=>x!==mm); day.assign.endo.push(mm.name); cnt[mm.name].endo=(cnt[mm.name].endo||0)+1; tot[mm.name]++}
       const sc=k=>mm=>(prev[mm.name]===k?-1000:0)+((cnt[mm.name][k]||0)+1)/rate(mm)*10+(tot[mm.name]+1)/rate(mm);
       const put=(k,mm)=>{day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++};
       const consNeed=c=>day.imported[c.k]?0:((v.cons[c.k]||[])[d]||0);
