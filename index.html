@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition réa / bloc</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · roulement réa / bloc commun</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -410,7 +410,7 @@ header{position:relative}
 <section id="tab-team" hidden>
   <div class="panel" id="svTeamBox">
     <h2>Équipe du service et répartition par trimestre</h2>
-    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, « Réa / bloc » (réa selon le planning réa, et hors réa le bloc choisi dans le menu en dessous), ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. <strong>Spécificités</strong> : Réa (seuls ces MAR, ou ceux répartis en réanimation pour le trimestre, peuvent aller en réa) et Pédia (exigée pour la pédiatrie). La quotité et les autres secteurs où le MAR peut remplacer viennent du fichier importé (survol du nom). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
+    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, « Réa / bloc » (réa selon le planning réa, et hors réa le bloc choisi dans le menu en dessous), ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. <strong>Spécificités</strong> : Réa (le MAR peut faire partie du roulement réa / bloc et faire des semaines de réa 1 / réa 2 ; il est alors proposé dans Paramètres pour un poste du roulement — tout le monde peut par ailleurs compléter la réa dans le planning du service) et Pédia (exigée pour la pédiatrie). La quotité et les autres secteurs où le MAR peut remplacer viennent du fichier importé (survol du nom). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
     <p class="note" id="svTeamMsg" role="status" style="color:var(--accent);font-weight:700"></p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
@@ -2262,12 +2262,12 @@ function renderParams(){
   document.getElementById("pProrata").innerHTML=[1,2,3,4,5].map(j=>`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prorata="${j}"${state.prorata[j]?" checked":""}> ${esc(nm(j))} (${QUOT[j]})</label><label style="flex-direction:row;align-items:center;gap:4px">max <input type="number" min="0" max="52" data-r1max="${j}" value="${r1Cap(j)||""}" placeholder="—" style="width:56px"> R1/an</label><span class="note" style="margin:0">visé : ${r1Target(j,yr).toFixed(1).replace(".",",")}</span></div>`).join("");
   document.getElementById("pStart").value=state.start;
   // MAR du roulement : menu déroulant avec toute l'équipe du service (le poste garde ses semaines de réa)
-  const team=[...new Set((svc().team||[]).map(m=>(m.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const team=[...new Set((svc().team||[]).filter(m=>(m.sectors||[]).includes("rea")).map(m=>(m.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const sel=j=>{const others=[1,2,3,4,5,6,7,8].filter(k=>k!==j).map(k=>svKey(nm(k)));
     const list=[nm(j),...team.filter(n=>svKey(n)!==svKey(nm(j))&&!others.includes(svKey(n)))];
     return `<select data-rot="${j}">${list.map(n=>`<option${svKey(n)===svKey(nm(j))?" selected":""}>${esc(n)}</option>`).join("")}</select>`};
   document.getElementById("pNames").innerHTML=[1,2,3,4,5,6,7,8].map(j=>`<label>${j<=5?`MAR du roulement ${j}`:j===6?"Extérieur réa":j===7?"Extérieur renfort":"MAR d'appoint (endoscopie, sur proposition)"} <span class="chip">${QUOT[j]}</span>${j<=5?sel(j):`<input data-name="${j}" value="${esc(nm(j))}">`}</label>`).join("")+
-    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : choisissez-le dans l'équipe du service (Équipe et absences › Équipe et répartition). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
+    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : le menu propose les MAR de l'équipe cochés « Réa » (Équipe et absences › Équipe et répartition). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
 }
 document.getElementById("pStart").onchange=e=>{
   if(!e.target.value) return; const mon=mondayOf(parse(e.target.value)); state.start=iso(mon); e.target.value=state.start;
@@ -2358,6 +2358,8 @@ function svc(){
   v.team=v.team||[]; v.ind=v.ind||[];
   // fusion : les 5 MAR du roulement et le MAR d'appoint sont toujours dans l'équipe du service (sans doublon)
   for(const j of [1,2,3,4,5,8]){const n=nm(j); if(n&&!v.team.some(m=>svKey(m.name)===svKey(n))) v.team.push({name:n,rate:j<=5?Math.round((RATE[j]||1)*100):100,sectors:j<=5?["rea","endo"]:["endo"],specs:[]})}
+  for(const j of [1,2,3,4,5]){const m=v.team.find(x=>svKey(x.name)===svKey(nm(j))); if(m&&!(m.sectors||[]).includes("rea")) m.sectors=[...(m.sectors||[]),"rea"]}
+  if(!Array.isArray(v.rotBloc)) v.rotBloc=["endo","endo","endo","endo"];
   if(!v.rbT1){v.rbT1=1; for(const j of [1,2,3,4,5]){const m=v.team.find(x=>svKey(x.name)===svKey(nm(j))); if(m&&!(m.q||[])[0]){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); m.q[0]="reabloc"; m.qb[0]="endo"}}}
   // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
   if(!v.renWS){v.renWS=1; if(!v.team.some(m=>svKey(m.name)==="WS")) v.team.forEach(m=>{if(svKey(m.name)==="SW") m.name="WS"}); v.ind.forEach(x=>{if(svKey(x.who)==="SW") x.who="WS"})}
@@ -2382,13 +2384,14 @@ function svAbsent(name,di){
 // répartition trimestrielle (m.q[0..3] : secteur du trimestre, « vol » = volant, vide = selon les habilitations cochées)
 // phase 1 : chaque MAR va dans le secteur de son trimestre ; phase 2 : on complète avec les habilitations cochées
 let svQ=-1, svPhase=2;
-const svQuarter=m=>svQ>=0&&m.q?m.q[svQ]||"":"";
-const svBloc=m=>svQ>=0&&m.qb?m.qb[svQ]||"":"";
+// les 5 MAR du roulement suivent tous le même roulement réa / bloc (bloc commun par trimestre : svc().rotBloc)
+const svIsRot=m=>{const j=rotJ(m.name); return j&&j<=5};
+const svQuarter=m=>svQ<0?"":svIsRot(m)?"reabloc":m.q?m.q[svQ]||"":"";
+const svBloc=m=>svQ<0?"":svIsRot(m)?(svc().rotBloc||[])[svQ]||"endo":m.qb?m.qb[svQ]||"":"";
 function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k||rb);
   if(svPhase===1&&q&&q!=="vol") return q===k||rb;
-  if(k==="rea") return q==="rea"||rb||(m.sectors||[]).includes("rea");
-  return q===k||q==="vol"||rb||(m.sectors||[]).includes(k)}
+  return k==="rea"||q===k||q==="vol"||rb||(m.sectors||[]).includes(k)}   // tout le monde peut aller en réa
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
   const v=svc(), team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
@@ -2509,9 +2512,11 @@ function renderSvc(){
   // équipe
   // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
   document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
+    `<tr style="background:var(--accent-bg,#e6f2f1)"><td><strong>Roulement réa / bloc</strong><br><small class="note">5 MAR du roulement</small></td>`+[0,1,2,3].map(t=>`<td><label style="flex-direction:row;align-items:center;gap:4px;font-size:.85em">Bloc <select data-svrb="${t}">`+SV_SECT.filter(x=>x.k!=="rea").map(x=>`<option value="${x.k}"${(v.rotBloc[t]||"endo")===x.k?" selected":""}>${x.l}</option>`).join("")+`</select></label></td>`).join("")+`<td colspan="2" class="note" style="font-size:.85em">Même roulement pour les 5 : réa selon le planning réa, hors réa ce bloc</td></tr>`+
     v.team.map((m,i)=>`<tr><td style="white-space:nowrap"><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}"${rotJ(m.name)?" readonly":""} style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}">${(j=>j&&j<=5?` <span class="chip" title="MAR du roulement réa / endo (poste ${j}) : nom modifiable dans Paramètres">Roulement réa</span>`:j===8?` <span class="chip">Appoint endo</span>`:"")(rotJ(m.name))}</td>`+
+      (rotJ(m.name)&&rotJ(m.name)<=5?[0,1,2,3].map(t=>`<td class="note">Réa / bloc<br><small>${esc(svSectLabel(v.rotBloc[t]||"endo"))}</small></td>`).join(""):
       [0,1,2,3].map(t=>{const q=(m.q||[])[t]||"", qb=(m.qb||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],["reabloc","Réa / bloc"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select>`+
-        (q==="reabloc"?`<br><label style="flex-direction:row;align-items:center;gap:4px;margin-top:4px;font-size:.85em">Bloc <select data-sv="qb" data-t="${t}" data-i="${i}" style="font-size:.95em">`+[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${qb===k?" selected":""}>${l}</option>`).join("")+`</select></label>`:"")+`</td>`}).join("")+
+        (q==="reabloc"?`<br><label style="flex-direction:row;align-items:center;gap:4px;margin-top:4px;font-size:.85em">Bloc <select data-sv="qb" data-t="${t}" data-i="${i}" style="font-size:.95em">`+[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${qb===k?" selected":""}>${l}</option>`).join("")+`</select></label>`:"")+`</td>`}).join(""))+
       `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label></td>`+
       `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
@@ -2559,12 +2564,15 @@ document.querySelector("main").addEventListener("change",e=>{
   if(t.dataset.sv){const m=v.team[+t.dataset.i]; if(!m) return;
     if(t.dataset.sv==="name") m.name=t.value.trim(); if(t.dataset.sv==="rate") m.rate=Math.min(100,Math.max(10,+t.value||100));
     if(t.dataset.sv==="sect"){m.sectors=(m.sectors||[]).filter(k=>k!==t.dataset.k); if(t.checked) m.sectors.push(t.dataset.k)}
-    if(t.dataset.sv==="sprea"){m.sectors=(m.sectors||[]).filter(k=>k!=="rea"); if(t.checked) m.sectors.push("rea")}
+    if(t.dataset.sv==="sprea"){ const j=rotJ(m.name);
+      if(!t.checked&&j&&j<=5){alert(`${m.name} est dans le roulement réa / bloc (poste ${j}) : pour l'en sortir, choisissez un autre MAR dans Paramètres.`); t.checked=true; return}
+      m.sectors=(m.sectors||[]).filter(k=>k!=="rea"); if(t.checked) m.sectors.push("rea")}
     if(t.dataset.sv==="sppedia"){m.specs=(m.specs||[]).filter(x=>!/^p[ée]dia$/i.test(x.trim())); if(t.checked) m.specs.push("Pédia")}
     if(t.dataset.sv==="q"){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t.dataset.t]=t.value; if(t.value==="reabloc"){m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); if(!m.qb[+t.dataset.t]) m.qb[+t.dataset.t]="endo"}}
     if(t.dataset.sv==="qb"){m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); m.qb[+t.dataset.t]=t.value}
     if(t.dataset.sv==="specs") m.specs=t.value.split(/[,;/]/).map(x=>x.trim()).filter(Boolean);
     save(); renderSvc(); return}
+  if(t.dataset.svrb!=null){v.rotBloc[+t.dataset.svrb]=t.value; save(); renderSvc(); return}
   if(t.dataset.svn){const nd=v.needs[t.dataset.k]; if(t.dataset.svn==="spec") nd.spec=t.value.trim()||undefined; else nd.per=Math.max(1,+t.value||1); save(); renderSvc(); return}
   if(t.dataset.svr){v.needs[t.dataset.svr].rooms[+t.dataset.d]=Math.max(0,+t.value||0); save(); renderSvc(); return}
   if(t.dataset.svc){v.cons[t.dataset.svc][+t.dataset.d]=Math.max(0,+t.value||0); save(); renderSvc(); return}
