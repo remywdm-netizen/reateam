@@ -34,7 +34,7 @@ Ce code évite un accès fortuit, mais ce n'est pas une vraie sécurité. Le sit
 
 ## Onglets
 
-Le site a 5 onglets : **Planning** (vues par MAR et par poste), **Vue annuelle**, **Indisponibilités** (absences, temps partiels, desiderata, optimisation du roulement), **Récapitulatifs** (par praticien, consultations, trame service Excel) et **Paramètres**.
+Le site a 5 onglets : **Planning** (vues par MAR, par poste et **service complet**), **Vue annuelle**, **Indisponibilités** (absences, temps partiels, desiderata, optimisation du roulement), **Récapitulatifs** (par praticien, consultations, trame service Excel) et **Paramètres**.
 
 - **Planning**, vue **par MAR** : semaines réelles avec dates, chaque jour divisé en matin et après-midi (consultations et blocs l'après-midi), effectifs réa / endo, consultations, et alertes (réa réduite, endoscopie incomplète, consultation à réattribuer avec les MAR disponibles). Bouton **Régénérer le planning** : après une mise à jour des indisponibilités, il retire les remplacements et échanges devenus inutiles, puis applique toutes les propositions dans l'ordre chronologique, sur au moins un an à partir de la date affichée. Export CSV du planning détaillé, et **« Exporter réa 1 et réa 2 (CSV) »** : une ligne par semaine de la période affichée, avec le MAR en 1re semaine de réa (REA 1), celui en 2e semaine, l'extérieur réa, les absences pendant la réa et les échanges. Impression.
 - **Récupération en un clic** : dans *Planning* (vue par MAR), un clic sur la case d'un MAR ajoute une récupération ce jour-là, après confirmation. Un nouveau clic la retire. Les règles s'appliquent : refus en 1re semaine de réa.
@@ -62,6 +62,21 @@ Le site a 5 onglets : **Planning** (vues par MAR et par poste), **Vue annuelle**
 - **R2 imposé manuellement** : dans la Vue annuelle, un clic sur la case d'un MAR puis « Mettre en R2 (manuel) » le place en 2e semaine de réa (R2) cette semaine-là, avec le R1. Le R1 de la semaine précédente, qui aurait été R2, ne fait alors qu'une semaine de réa et reprend l'endoscopie. Le planning passe en positionnement libre, et les R1 voisins ne sont ajustés que si une règle l'exige : pas R1 la même semaine, éviter 3 semaines de réa d'affilée. Un R2 imposé, marqué R2*, n'est jamais déplacé par les échanges. « Retirer le R2 imposé » le libère.
 - **Positionnement libre des R1** : le MAR en 1re semaine de réa est choisi semaine par semaine, sans roulement, par une optimisation (recuit simulé) qui respecte : aucune absence en R1, les desiderata, au plus 3 R1 sur 10 semaines, pas 3 semaines de réa d'affilée, les desiderata « être REA 1 » en priorité (avant l'équilibre), des R1 et des consultations lib répartis à parts égales, le moins d'absences possible en 2e semaine de réa. Le R1 fait sa 2e semaine (R2) la semaine suivante. Les 3 MAR en endoscopie reçoivent les trames de la semaine (consultations, bloc) en respectant au mieux l'enchaînement consultation lib puis bloc, et en évitant de donner une consultation lib à un MAR absent ce jour-là ou le jour du bloc.
 - **Paramètres** : date de la semaine 1 du cycle, noms des MAR, récapitulatif de toutes les règles du planning, export / import des données.
+
+## Planning du service complet (Planning > Service complet)
+
+Cet écran génère, semaine par semaine et à la journée, le planning de tout le service à partir des indisponibilités de chacun.
+
+- **Équipe** : saisie dans l'écran ou importée en CSV (`MAR;Quotité;Secteurs;Spécificités`). Pour chaque MAR, on indique ses secteurs possibles (réanimation, endoscopies, viscéral, ortho, ORL/ophtalmo, cardio/radio inter., maternité, pédiatrie) et ses spécificités (ex. « Pédia »). Un secteur peut exiger une spécificité : la pédiatrie exige « Pédia » par défaut.
+- **Salles et consultations** : nombre de salles (ou de postes) par jour et par secteur, et nombre de MAR par salle. La sécurité au bloc est de 1 MAR pour 2 salles. S'y ajoute le nombre de consultations de l'après-midi par jour.
+- **Indisponibilités du service** : import CSV au format habituel (`MAR;Du;Au;Motif;Commentaire`). Celles des 5 MAR réa/endo saisies dans l'onglet Indisponibilités sont aussi prises en compte.
+- **Ordre de génération** :
+  1. Réanimation et endoscopie sont reprises en priorité du planning réa/endo. S'il y manque un MAR (renfort extérieur, ou endoscopie non planifiée après avril), un MAR habilité de l'équipe le remplace.
+  2. Chaque secteur reçoit ensuite 1 MAR pour 2 salles, plus les MAR qui feront ses consultations l'après-midi. Ceux-ci sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi.
+  3. À chaque étape, le secteur le plus tendu reçoit le MAR le moins polyvalent. Les affectations et les consultations sont équilibrées sur l'année, selon la quotité.
+  4. Les MAR non affectés sont indiqués comme disponibles.
+  5. Les manques (salles ou consultations non couvertes) sont signalés en alerte.
+- **Export** : en Excel au format de la trame du service (un onglet par semaine). Quand une équipe est saisie, les onglets hebdomadaires du Google Sheet contiennent aussi tout le service.
 
 ## Mise en ligne sur GitHub Pages
 
