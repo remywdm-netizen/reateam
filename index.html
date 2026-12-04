@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · spécificités réa / pédia</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · équipe unique</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -405,7 +405,7 @@ header{position:relative}
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
       <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
-      <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
+      <button class="btn small ghost" id="svUse5" hidden></button>
     </div>
     <div class="scroll"><div id="svTeam"></div></div>
   </div>
@@ -1724,13 +1724,14 @@ document.getElementById("printBtn").onclick=()=>window.print();
 
 /* ---------- Indisponibilités ---------- */
 function fillSelects(){
-  const opts=[1,2,3,4,5,6,7,8].map(j=>`<option value="${j}">${esc(nm(j))} (${QUOT[j]})</option>`).join("");
-  const team=(((state.svc||{}).team)||[]).map(m=>m.name).filter(n=>n&&!rotJ(n)).sort((a,b)=>a.localeCompare(b));
-  const sopts=team.map(n=>`<option value="n:${esc(n)}">${esc(n)}</option>`).join("");
-  const iw=document.getElementById("iWho"), iv=iw.value; iw.innerHTML=opts+(sopts?`<optgroup label="Équipe du service">${sopts}</optgroup>`:""); if(iv) iw.value=iv;
+  // une seule liste : toute l'équipe par ordre alphabétique (les MAR du roulement y sont repérés), puis les extérieurs
+  const names=[...new Set([...(((state.svc||{}).team)||[]).map(m=>(m.name||"").trim()),...[1,2,3,4,5,8].map(nm)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const opts=names.map(n=>{const j=rotJ(n); return `<option value="${j||"n:"+esc(n)}">${esc(n)}${j&&j<=5?` · roulement réa (${QUOT[j]})`:j===8?" · appoint endo":""}</option>`}).join("")+
+    [6,7].map(j=>`<option value="${j}">${esc(nm(j))}</option>`).join("");
+  const iw=document.getElementById("iWho"), iv=iw.value; iw.innerHTML=opts; if(iv) iw.value=iv;
   const dw=document.getElementById("dWho"), dv=dw.value; dw.innerHTML=[1,2,3,4,5].map(j=>`<option value="${j}">${esc(nm(j))} (${QUOT[j]})</option>`).join(""); if(dv) dw.value=dv;
   const f=document.getElementById("iFilter"), v=f.value;
-  f.innerHTML=`<option value="">Tous les MAR</option>`+opts+sopts; f.value=v;
+  f.innerHTML=`<option value="">Tous les MAR</option>`+opts; f.value=v;
 }
 /* ---------- Compteur annuel ---------- */
 const RATE={1:1,2:.9,3:.9,4:.8,5:.8};
@@ -2344,6 +2345,8 @@ const SV_CDEF={c_visc:[2,1,1,1,0],c_endo:[2,1,1,2,0],c_ortho:[0,1,1,0,1],c_orl:[
 function svc(){
   state.svc=state.svc||{}; const v=state.svc;
   v.team=v.team||[]; v.ind=v.ind||[];
+  // fusion : les 5 MAR du roulement et le MAR d'appoint sont toujours dans l'équipe du service (sans doublon)
+  for(const j of [1,2,3,4,5,8]){const n=nm(j); if(n&&!v.team.some(m=>svKey(m.name)===svKey(n))) v.team.push({name:n,rate:j<=5?Math.round((RATE[j]||1)*100):100,sectors:j<=5?["rea","endo"]:["endo"],specs:[]})}
   // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
   if(!v.renWS){v.renWS=1; if(!v.team.some(m=>svKey(m.name)==="WS")) v.team.forEach(m=>{if(svKey(m.name)==="SW") m.name="WS"}); v.ind.forEach(x=>{if(svKey(x.who)==="SW") x.who="WS"})}
   if(!v.needs||Object.values(v.needs).some(x=>!Array.isArray(x.rooms))) v.needs={};   // ancien format (min / max)
@@ -2488,7 +2491,7 @@ function renderSvc(){
   // équipe
   // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
   document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
-    v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}"></td>`+
+    v.team.map((m,i)=>`<tr><td style="white-space:nowrap"><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}"${rotJ(m.name)?" readonly":""} style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}">${(j=>j&&j<=5?` <span class="chip" title="MAR du roulement réa / endo (poste ${j}) : nom modifiable dans Paramètres">Roulement réa</span>`:j===8?` <span class="chip">Appoint endo</span>`:"")(rotJ(m.name))}</td>`+
       [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
       `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label></td>`+
       `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
@@ -2535,7 +2538,8 @@ document.querySelector("main").addEventListener("change",e=>{
 });
 document.getElementById("svAdd").onclick=()=>{svc().team.push({name:"",rate:100,sectors:[],specs:[]}); save(); renderSvc(); document.getElementById("svTeamBox").open=true};
 document.getElementById("svUse5").onclick=()=>{const v=svc(); [1,2,3,4,5].forEach(j=>{if(!v.team.some(m=>svKey(m.name)===svKey(nm(j)))) v.team.push({name:nm(j),rate:Math.round((RATE[j]||1)*100),sectors:["rea","endo"],specs:[]})}); save(); renderSvc()};
-document.getElementById("svTeam").onclick=e=>{const i=e.target.dataset.svdel; if(i==null) return; const v=svc(); if(!confirm(`Retirer ${v.team[+i].name||"ce MAR"} de l'équipe du service ?`)) return; v.team.splice(+i,1); save(); renderSvc()};
+document.getElementById("svTeam").onclick=e=>{const i=e.target.dataset.svdel; if(i==null) return; const v=svc();
+  if(rotJ(v.team[+i].name)){alert(`${v.team[+i].name} fait partie du roulement réa / endo : pour le remplacer, choisissez un autre MAR dans Paramètres.`); return} if(!confirm(`Retirer ${v.team[+i].name||"ce MAR"} de l'équipe du service ?`)) return; v.team.splice(+i,1); save(); renderSvc()};
 const svSectFromLabel=t=>{const x=svKey(t).normalize("NFD").replace(/[\u0300-\u036f]/g,""); return (SV_SECT.find(s=>svKey(s.l).normalize("NFD").replace(/[\u0300-\u036f]/g,"").startsWith(x.slice(0,4))||s.k.toUpperCase()===x)||{}).k};
 function svReadFile(input,cb){const f=input.files[0]; if(!f) return;
   readTableText(f).then(t=>{cb(t); input.value=""}).catch(()=>{document.getElementById("svTeamMsg").textContent="Fichier illisible (un fichier Excel demande une connexion internet)."; input.value=""})}
