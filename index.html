@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · compatible téléphone</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition par secteur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -477,8 +477,8 @@ header{position:relative}
 </section>
 <section id="tab-rep" hidden>
   <div class="panel">
-    <h2>Nombre de MAR par secteur</h2>
-    <p class="note">Nombre de MAR répartis dans chaque secteur, par trimestre (hors roulement réa / bloc, volants et MAR « En dernier »). Modifiez un nombre : la répartition s'ajuste en déplaçant des MAR, pris en priorité parmi les volants, puis parmi les MAR sans répartition, puis dans les secteurs qui en ont le plus ; un MAR retiré d'un secteur passe en Volant.</p>
+    <h2>Répartition par secteur</h2>
+    <p class="note">Une ligne par secteur, une colonne par trimestre : les MAR répartis dans le secteur (× pour retirer : le MAR passe en Volant) et « + ajouter » pour y mettre un MAR (volants d'abord, puis MAR sans répartition, puis MAR d'autres secteurs). Le nombre indiqué compte aussi la part du roulement réa / bloc (3/5 au bloc du trimestre, 2/5 en réa). Réa : roulement, LC et volants uniquement.</p>
     <p class="note" id="svCntMsg" role="status" style="color:var(--accent);font-weight:700"></p>
     <div class="scroll"><div id="svCnt"></div></div>
     <h3 style="margin:16px 0 6px">Besoin et ressources en ETP</h3>
@@ -2786,11 +2786,20 @@ function renderEtp(){const el=document.getElementById("svEtp"); if(!el) return; 
     `<tr><td class="note">Volants (ETP)</td>${E.map(e=>`<td class="num note">${f(e.vol)}</td>`).join("")}</tr>`+
     `<tr><td class="note">Sans répartition (ETP)</td>${E.map(e=>`<td class="num note">${f(e.none)}</td>`).join("")}</tr>`+
     `<tr><td class="note">Présence d'un temps plein</td>${E.map(e=>`<td class="num note">${Math.round(e.P*100)} %</td>`).join("")}</tr></tbody></table>`}
-function renderCounts(){const el=document.getElementById("svCnt"); if(!el) return; const C=[0,1,2,3].map(svCounts);
-  el.innerHTML=`<table class="list" style="width:auto"><thead><tr><th>Secteur</th>${["T1","T2","T3","T4"].map(x=>`<th class="num">${x}</th>`).join("")}</tr></thead><tbody>`+
-    SV_SECT.map(x=>x.k==="rea"?`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>`<td class="num note">roulement ${(svRotShare(t).rea||0).toFixed(0)} + LC + volants</td>`).join("")}</tr>`:`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>{const rs=svRotShare(t)[x.k]||0; return `<td class="num"><input type="number" min="0" max="15" data-cnt="${x.k}" data-t="${t}" value="${C[t][x.k]||0}" style="width:52px">${rs?`<br><small class="note" title="MAR du roulement réa / bloc : 3/5 au bloc">+ ${rs.toFixed(0)} roulement</small>`:""}</td>`}).join("")}</tr>`).join("")+
-    `<tr><td class="note">Volants</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>(m.q||[])[t]==="vol").length}</td>`).join("")}</tr>`+
-    `<tr><td class="note">Sans répartition (—)</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>svMovable(m,t)&&!((m.q||[])[t])).length}</td>`).join("")}</tr></tbody></table>`}
+function renderCounts(){const el=document.getElementById("svCnt"); if(!el) return; const v=svc();
+  const L=(t,f)=>v.team.map((m,i)=>[m,i]).filter(([m])=>f(m)).sort((a,b)=>a[0].name.localeCompare(b[0].name));
+  const chip=(m,i,t,rm)=>`<span class="chip" style="margin:1px 2px;display:inline-flex;align-items:center;gap:3px">${esc(m.name)}${rm?`<button class="btn small ghost" data-rmq="${i}|${t}" title="Retirer (${rm})" style="padding:0 5px;min-height:0;line-height:1.2">×</button>`:""}</span>`;
+  const addSel=(k,t)=>{const c=L(t,m=>svMovable(m,t)&&(m.q||[])[t]!==k&&!(k==="endo"&&m.noEndo)&&(!(v.needs[k]||{}).spec||(m.specs||[]).some(x=>svKey(x)===svKey(v.needs[k].spec))));
+    const grp=(lab,f)=>{const o=c.filter(([m])=>f((m.q||[])[t]||"")); return o.length?`<optgroup label="${lab}">${o.map(([m,i])=>`<option value="${i}">${esc(m.name)}${(m.q||[])[t]&&(m.q||[])[t]!=="vol"?` (${esc(svSectLabel(m.q[t]))})`:""}</option>`).join("")}</optgroup>`:""};
+    return `<select data-addq="${k}|${t}" style="font-size:.8em;margin-top:3px;max-width:150px"><option value="">+ ajouter</option>${grp("Volants",q=>q==="vol")}${grp("Sans répartition",q=>!q)}${grp("Autres secteurs",q=>q&&q!=="vol")}</select>`};
+  const T=[0,1,2,3];
+  el.innerHTML=`<table class="list"><thead><tr><th>Secteur</th>${T.map(t=>`<th>T${t+1}</th>`).join("")}</tr></thead><tbody>`+
+    SV_SECT.filter(x=>x.k==="rea"||(v.needs[x.k].rooms||[]).some(Number)).map(x=>`<tr><td><strong>${x.l}</strong></td>${T.map(t=>{const rs=svRotShare(t)[x.k]||0;
+      if(x.k==="rea"){const lc=v.team.filter(m=>m.onlyRea).map(m=>m.name); return `<td class="note">Roulement (${rs.toFixed(0)})${lc.length?" · "+lc.map(esc).join(", "):""} · volants</td>`}
+      const fixed=v.team.filter(m=>svFixedAt(m,t)&&(m.q||[])[t]===x.k), ms=L(t,m=>svMovable(m,t)&&(m.q||[])[t]===x.k);
+      return `<td><div style="font-size:.8em;color:var(--muted)">${ms.length+fixed.length}${rs?` + ${rs.toFixed(0)} roulement`:""} MAR</div>${fixed.map(m=>`<span class="chip" style="margin:1px 2px" title="fixé pour ce trimestre">${esc(m.name)} (fixe)</span>`).join("")}${ms.map(([m,i])=>chip(m,i,t,"passe en Volant")).join("")}<br>${addSel(x.k,t)}</td>`}).join("")}</tr>`).join("")+
+    `<tr><td class="note">Volants</td>${T.map(t=>`<td>${L(t,m=>svMovable(m,t)&&(m.q||[])[t]==="vol").map(([m,i])=>chip(m,i,t,"passe sans répartition")).join("")}${v.team.filter(m=>m.last).map(m=>`<span class="chip" style="margin:1px 2px" title="En dernier">${esc(m.name)} (en dernier)</span>`).join("")}</td>`).join("")}</tr>`+
+    `<tr><td class="note">Sans répartition (—)</td>${T.map(t=>`<td class="note">${L(t,m=>svMovable(m,t)&&!((m.q||[])[t])).map(([m])=>esc(m.name)).join(", ")||"—"}</td>`).join("")}</tr></tbody></table>`}
 // un trimestre n'est calculé que si sa répartition de secteur est faite (au moins un MAR réparti dans un secteur, hors roulement, LC, volants)
 const svRepDone=(t,v)=>(v||svc()).team.some(m=>m.name&&!svIsRot(m)&&!m.onlyRea&&!m.last&&!svFixedAt(m,t)&&(m.q||[])[t]&&(m.q||[])[t]!=="vol");
 // desiderata de secteur : m.des[t]=[1er choix, 2e choix]
@@ -2880,6 +2889,12 @@ document.getElementById("optRun").onclick=async e=>{const [y,t]=document.getElem
   e.target.disabled=false};
 document.getElementById("svDes").addEventListener("change",e=>{const i=e.target.dataset.des; if(i==null) return; e.stopPropagation(); const m=svc().team[+i]; if(!m) return;
   const t=+e.target.dataset.t, r=+e.target.dataset.r; m.des=[0,1,2,3].map(x=>((m.des||[])[x]||["",""]).slice()); m.des[t][r]=e.target.value; save()},true);
+document.getElementById("svCnt").addEventListener("click",e=>{const b=e.target.closest("[data-rmq]"); if(!b) return; e.stopPropagation(); const [i,t]=b.dataset.rmq.split("|").map(Number), m=svc().team[i]; if(!m) return;
+  const old=(m.q||[])[t]||""; m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[t]=old==="vol"?"":"vol"; save(); renderSvc();
+  document.getElementById("svCntMsg").textContent=`T${t+1} : ${m.name} ${old==="vol"?"n'est plus volant (sans répartition)":`retiré de ${svSectLabel(old)}, passe en Volant`}.`},true);
+document.getElementById("svCnt").addEventListener("change",e=>{const a=e.target.dataset.addq; if(!a||e.target.value==="") return; e.stopPropagation(); const [k,t]=a.split("|"), m=svc().team[+e.target.value]; if(!m) return;
+  const old=(m.q||[])[+t]||""; m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t]=k; save(); setTimeout(renderSvc,0);
+  document.getElementById("svCntMsg").textContent=`T${+t+1} : ${m.name} → ${svSectLabel(k)}${old?` (avant : ${old==="vol"?"Volant":svSectLabel(old)})`:""}.`},true);
 document.getElementById("svCnt").addEventListener("change",e=>{const k=e.target.dataset.cnt; if(!k) return; e.stopPropagation(); const t=+e.target.dataset.t, want=Math.max(0,Math.round(+e.target.value||0));
   const r=svSetCount(k,t,want); save(); setTimeout(renderSvc,0);   // rendu différé (évite de remplacer le champ pendant sa sortie)
   if(!r.moves.length&&r.got===want) return;
