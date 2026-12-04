@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · synchronisation vérifiable</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · consultations libérales</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -356,6 +356,41 @@ header{position:relative}
   <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; case grise = absent (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
   <div class="legend" id="triLegend"></div>
   <div class="scroll"><div id="triOut"></div></div>
+</section>
+<section id="tab-lib" hidden>
+  <div class="panel">
+    <h2>Ajouter des patients libéraux</h2>
+    <p class="note">Le MAR de la consultation libérale opère ensuite ses patients au bloc (le matin). Aucune identité patient : seulement des dates et des nombres. Consultations proposées : créneaux à venir (hors jours passés, fériés et créneaux fermés), avec le MAR prévu par le planning du service.</p>
+    <div class="row">
+      <label>Secteur<select id="lbSect"></select></label>
+      <label style="flex:1;min-width:240px">Consultation<select id="lbCons"></select></label>
+      <label>Jour de bloc<select id="lbBloc"></select></label>
+      <label>Patients<select id="lbNb"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option></select></label>
+      <label style="flex:1;min-width:160px">Examen / commentaire<input type="text" id="lbInfo" placeholder="facultatif"></label>
+      <button class="btn" id="lbAdd">Ajouter</button>
+    </div>
+    <p class="note" id="lbMsg" role="status" style="color:var(--accent);font-weight:700"></p>
+  </div>
+  <div class="panel">
+    <h2>Consultations libérales</h2>
+    <div id="lbCnt" style="margin-bottom:8px"></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="lbOnly"> Afficher uniquement les jours de bloc où des patients sont à donner</label><button class="btn small ghost" id="lbPast" hidden></button></div>
+    <p class="note">Contrôle : ✅ MAR présent au bloc · 🔁 à donner (MAR absent ce jour de bloc : bouton « Donner… ») · ⚠️ à vérifier (autre MAR, date incohérente, receveur indisponible…) · sans objet (férié, hors période). Règles : le MAR de la consultation doit être présent le jour de la consultation et chaque jour de bloc ; le planning retient, parmi les MAR possibles, celui qui a le moins de patients à donner, après les règles des consultations lib du mardi et du jeudi C1 (MAR titulaires, jamais les deux la même semaine, bloc le lundi / mardi suivant). Un MAR autonome ne donne ni ne reçoit de patients.</p>
+    <div class="scroll"><div id="lbOut"></div></div>
+  </div>
+  <div class="panel">
+    <h2>Patients libéraux du trimestre</h2>
+    <div class="row"><label>Trimestre<select id="lbTri"></select></label></div>
+    <div class="scroll"><div id="lbCpt"></div></div>
+  </div>
+</section>
+<section id="tab-libcpt" hidden>
+  <div class="panel">
+    <h2>Patients libéraux par praticien</h2>
+    <p class="note">Vus en consultation ; opérés au bloc (reçus compris, hors patients à donner) ; donnés ; reçus ; à donner (MAR absent le jour du bloc, pas encore donnés).</p>
+    <div class="row"><label>Trimestre<select id="lbTri2"></select></label></div>
+    <div class="scroll"><div id="lbCpt2"></div></div>
+  </div>
 </section>
 <section id="tab-secteur" hidden>
   <div class="toolbar">
@@ -528,6 +563,12 @@ header{position:relative}
     <div id="pRules" class="rules"></div>
   </div>
   <div class="panel">
+    <h2>Jours fériés</h2>
+    <p class="note">Calendrier par défaut : jours fériés de Monaco (1er janvier, 27 janvier, lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, Fête-Dieu, 15 août, 1er novembre, 19 novembre, 8 décembre, 25 décembre ; dimanche férié → lundi chômé). Un jour férié : ni consultation ni bloc dans le planning du service. Ajoutez ou retirez des dates (AAAA-MM-JJ, une par ligne).</p>
+    <div class="row"><label style="flex:1;min-width:180px">Jours fériés ajoutés<textarea id="hAdd" rows="3" style="font:inherit"></textarea></label><label style="flex:1;min-width:180px">Jours retirés du calendrier<textarea id="hDel" rows="3" style="font:inherit"></textarea></label><button class="btn" id="hSave">Enregistrer</button></div>
+    <p class="note" id="hList"></p>
+  </div>
+  <div class="panel">
     <h2>Stockage en ligne</h2>
     <p class="note" style="margin:0 0 12px">Partage des données entre tous les postes grâce à un tableur Google (indisponibilités, échanges, remplacements, trame du service, noms, date de début). Le code d'accès est vérifié par le serveur Google ; sans lui, rien ne peut être lu ni modifié. Installation : copiez le script <a href="https://github.com/remywdm-netizen/reateam/blob/main/apps-script/Code.gs" target="_blank" rel="noopener">apps-script/Code.gs</a> dans un tableur Google (instructions en tête du fichier), puis collez ici l'URL de l'application Web.</p>
     <div class="row">
@@ -603,11 +644,20 @@ function load(){
   if(!state||!state.start){state={start:DEFAULT_START,names:{...DEFAULT_NAMES},indispos:[]}}
   // Mise en place du planning au 4 janvier 2027 : appliquée une fois aux navigateurs qui avaient une autre date
   if(!state.startInit){state.start=DEFAULT_START; state.startInit=DEFAULT_START}
-  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
+  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
 }
 const rotJ=n=>[1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===String(n||"").trim().toUpperCase());
 function migrateInd(){const v=state.svc; if(!v||!v.ind) return; v.ind=v.ind.filter(x=>{const j=rotJ(x.who); if(!j) return true;
   if(!state.indispos.some(y=>+y.who===j&&y.from===x.from&&y.to===x.to)) state.indispos.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),who:j,from:x.from,to:x.to,motif:x.motif||"Congé",note:x.note||""}); return false})}
+/* ---------- Jours fériés ---------- */
+// Calendrier par défaut : jours fériés de Monaco (dont le 8 décembre) ; dimanche férié → lundi chômé. Ajouts / retraits dans Paramètres.
+function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(y,mo-1,da)}
+const holiCache={};
+function holidaysOf(y){ if(holiCache[y]) return holiCache[y];
+  const set=new Set(), add=d=>set.add(iso(d)), E=easterSunday(y), F=(m,d)=>{const x=new Date(y,m-1,d); add(x); if(x.getDay()===0) add(addDays(x,1))};
+  F(1,1); F(1,27); add(addDays(E,1)); F(5,1); add(addDays(E,39)); add(addDays(E,50)); add(addDays(E,60)); F(8,15); F(11,1); F(11,19); F(12,8); F(12,25);
+  return holiCache[y]=set}
+function isHoliday(di){const h=(state&&state.holi)||{add:[],del:[]}; if((h.del||[]).includes(di)) return false; if((h.add||[]).includes(di)) return true; return holidaysOf(+di.slice(0,4)).has(di)}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){} if(typeof cloudChanged==="function") cloudChanged()}
 const nm=j=>state.names[j]||("MAR "+j);
 
@@ -1752,7 +1802,7 @@ function sheetTables(){
     const tw=weeks.filter(W=>isoYear(W.monday)===y).map((W,i)=>{const fill=trameValues(W,svW&&svW[i]);
       return {name:"S"+isoWeek(W.monday)+" "+y,fill,hash:hash(JSON.stringify(fill))}});
     const trame={layout:TRAME,layoutHash:hash(JSON.stringify(TRAME)+trameLastRow),rows:trameLastRow,weeks:tw};
-    return {rea,hebdo,trame};
+    return {rea,hebdo,trame,lib:(state.lib||[]).length?libExportRows():null};
   }catch(e){return {}}
 }
 // Export réa 1 / réa 2 : une ligne par semaine (période affichée, ou année de la vue annuelle)
@@ -2389,14 +2439,14 @@ document.getElementById("impFile").onchange=e=>{const f=e.target.files[0]; if(!f
   r.readAsText(f); e.target.value="";};
 document.getElementById("resetBtn").onclick=()=>{ if(!confirm((cloudUrl()?"Attention : le stockage en ligne est actif, la réinitialisation sera partagée avec tous les postes.\n\n":"")+"Supprimer toutes les indisponibilités, tous les remplacements et tous les échanges de réa, et remettre les paramètres par défaut ?")) return;
   try{localStorage.removeItem(STORE)}catch(e){} state=null; load(); load2();};
-function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
+function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
 
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
 // onglets à sous-onglets : Planning, Réa, Équipe et absences
 // 4 onglets : Planning (service), Équipe et absences (toute la saisie), Paramètres, Détails réanimation (roulement réa / endo)
-const SUBTABS={planning:[["service","Service complet"],["tri","Trimestre"],["secteur","Par secteur"],["trame","Trame (Excel)"]],
+const SUBTABS={planning:[["service","Service complet"],["tri","Trimestre"],["secteur","Par secteur"],["lib","Consult. libérales"],["libcpt","Patients libéraux"],["trame","Trame (Excel)"]],
   rea:[["annee","Vue annuelle"],["prat","Par praticien"],["cons","Consultations"]],
   equipe:[["ind","Indisponibilités"],["team","Équipe"],["needs","Salles et consultations"],["rep","Répartition"],["desir","Desiderata réa"]]};
 const subSel={planning:"service",rea:"annee",equipe:"ind"};
@@ -2419,8 +2469,10 @@ function showTab(t,sub){
   if(sec==="ind") renderIndispo();
   if(sec==="secteur") renderSector();
   if(sec==="tri") renderTri();
+  if(sec==="lib") renderLib();
+  if(sec==="libcpt"){const ts=document.getElementById("lbTri2"); triOptions(ts); const [y,t]=ts.value.split("-").map(Number); libDayCache={}; document.getElementById("lbCpt2").innerHTML=libCountHTML(y,t)}
   if(sec==="desir"){fillSelects(); renderDesirs()}
-  if(sec==="params"){renderParams(); cloudInfo()}
+  if(sec==="params"){renderParams(); cloudInfo(); renderHoli()}
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
   if(sec==="planning"){planView=s2; renderPlanning()}
 }
@@ -2534,6 +2586,8 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
   // quotité : un MAR à temps partiel n'est pris au-delà de sa part de jours (depuis le début de l'année) qu'à défaut d'autre MAR
   const worked={}; let nDays=0;
   const libBloc={};   // date → MAR au bloc l'après-midi (suite de leur consultation lib de la semaine précédente)
+  const blocSwap={};   // date du bloc → [ancien, nouveau] consultant lib (échange pour patients libéraux)
+  const LIBIDX={}; (state.lib||[]).forEach(e=>{const k=`${e.consult}|${e.sect||"c_endo"}|${e.slot}`; (LIBIDX[k]=LIBIDX[k]||[]).push(e)});
   const overQ=m=>rate(m)<1&&(worked[m.name]||0)>=rate(m)*(nDays+1)+.5?1:0;
   for(let m=start, k=0; k<200; m=addDays(m,7), k++){
     const inOut=m>=from&&m<addDays(from,7*n); if(m>=addDays(from,7*n)) break;
@@ -2541,6 +2595,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
     W.days.forEach((D,d)=>{
       const di=D.di, day={date:D.date,di,assign:{},cons:{},absent:[],free:[],alerts:[],imported:{}};
       SV_SECT.forEach(x=>day.assign[x.k]=[]); SV_CONS.forEach(x=>day.cons[x.k]=[]);
+      if(isHoliday(D.di)){day.holiday=1; day.free=[]; day.blocLib=[]; day.libImp=[]; wk.days.push(day); return}   // férié : ni consultation ni bloc
       if(!svRepDone(Math.floor(D.date.getMonth()/3),v)){day.noRep=1; day.free=[]; day.blocLib=[]; day.libImp=[]; wk.days.push(day); return}   // répartition du trimestre non faite : pas de calcul
       const used=new Set();
       // 1) réanimation et endoscopie reprises du planning réa / endo (le renfort extérieur n'est pas compté)
@@ -2583,6 +2638,9 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         if(!day.assign[dest]||day.assign[dest].length>=capN(dest)) continue;
         pool=pool.filter(x=>x!==mm); day.assign[dest].push(mm.name); cnt[mm.name][dest]=(cnt[mm.name][dest]||0)+1; tot[mm.name]++}
       day.blocLib=day.blocLib||[]; day.libImp=day.libImp||[];
+      if(blocSwap[di]){const [o,n2]=blocSwap[di]; day.blocLib=day.blocLib.map(x=>x===o?n2:x)}
+      // lundi qui suit un mardi férié : le bloc est celui du consultant lib du lundi précédent (C1), pas celui du planning réa / endo
+      if(d===0&&isHoliday(iso(addDays(m,-6)))&&day.imported.endo) day.blocLib=[];
       for(const nme of libBloc[di]||[]){
         if(absentSet.has(svKey(nme))){day.alerts.push(`Bloc après consultation lib de ${nme} non assuré (absent)`); continue}
         const mm=pool.find(x=>x.name===nme); if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(nme); cnt[nme].endo=(cnt[nme].endo||0)+1; tot[nme]++}
@@ -2616,26 +2674,43 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       const inCons=new Set(), inConsM=new Set(), consCnt={}; day.consM=inConsM;   // (le MAR au bloc lib tient la salle d'endoscopie de l'après-midi)
       if(day.imported.c_endo) day.cons.c_endo.forEach(n=>inCons.add(n));
       const rt=n=>rate(team.find(x=>x.name===n)||{}), cc=n=>(cnt[n]&&cnt[n].__cons)||0;
-      const pickCons=(list,k)=>list.filter(n=>!inCons.has(n)&&!inConsM.has(n)).sort((a,b)=>cc(a)/rt(a)-cc(b)/rt(b)||a.localeCompare(b))[0];
+      // consultations libérales : parmi les MAR possibles, celui qui a le moins de patients à donner (absent d'un jour de bloc) ;
+      // un MAR autonome n'est jamais retenu s'il serait absent d'un jour de bloc
+      const pickCons=(list,tg)=>list.filter(n=>!inCons.has(n)&&!inConsM.has(n)&&!(tg&&libAuto(n)&&tg(n)>0)).sort((a,b)=>(tg?tg(a)-tg(b):0)||cc(a)/rt(a)-cc(b)/rt(b)||a.localeCompare(b))[0];
+      const qT=Math.floor(D.date.getMonth()/3), titu=n=>{const mm=team.find(x=>x.name===n); return !!mm&&!mm.last&&(mm.q||[])[qT]!=="vol"};
       // consultation lib d'endoscopie : celle du mardi et une du jeudi ; le consultant fait le bloc le lundi (mardi) après-midi suivant,
       // il doit donc être présent ce jour-là ; jamais les deux consultations lib d'une même semaine
-      const libTarget=d===1?addDays(m,7):d===3?addDays(m,8):null; day.libImp.forEach(n=>libWeek.add(n));
+      // mardi férié : la consultation C1 du lundi compte comme celle du mardi (MAR titulaire, bloc le lundi suivant)
+      const monLib=d===0&&isHoliday(iso(addDays(m,1)));
+      const libTarget=d===1||monLib?addDays(m,7):d===3?addDays(m,8):null; day.libImp.forEach(n=>libWeek.add(n));
+      if(monLib&&day.imported.c_endo&&day.cons.c_endo[0]){const n0=day.cons.c_endo[0], k2=iso(addDays(m,7)); day.libC=[n0]; libWeek.add(n0); (libBloc[k2]=libBloc[k2]||[]).push(n0)}
       const freeOn=(n,dt)=>{const mm=team.find(x=>x.name===n); const g=dt.getDay()-1; return !svAbsent(n,iso(dt))&&!(mm&&mm.days&&!mm.days[g])};
+      // consultations reprises du planning réa / endo : s'il y a des patients libéraux, le consultant est échangé avec le MAR d'endoscopie
+      // du jour qui a le moins de patients à donner (règles du mardi / jeudi C1 respectées ; le bloc suivant suit l'échange)
+      if(day.imported.c_endo){const n0=Math.max((v.cons.c_endo||[])[d]||0,day.cons.c_endo.length);
+        day.cons.c_endo.slice().forEach((cur,i)=>{const E=LIBIDX[`${di}|c_endo|${svSlotId(d,i,n0)}`]; if(!E) return; const tgc=libToGive(cur,E); if(!tgc) return;
+          const isL=day.libImp.includes(cur)||(day.libC||[]).includes(cur), tgt=isL?(d===1||monLib?addDays(m,7):addDays(m,8)):null;
+          const alt=day.assign.endo.filter(n=>n!==cur&&!day.cons.c_endo.includes(n)&&!day.blocLib.includes(n)&&!(libAuto(n)&&libToGive(n,E)>0)&&(!isL||(titu(n)&&!libWeek.has(n)&&freeOn(n,tgt))))
+            .sort((a,b)=>libToGive(a,E)-libToGive(b,E)||a.localeCompare(b))[0];
+          if(alt&&libToGive(alt,E)<tgc){day.cons.c_endo[i]=alt; inCons.delete(cur); inCons.add(alt);
+            if(isL){day.libImp=day.libImp.map(x=>x===cur?alt:x); if(day.libC) day.libC=day.libC.map(x=>x===cur?alt:x); libWeek.add(alt); const k2=iso(tgt); blocSwap[k2]=[cur,alt]; if(libBloc[k2]) libBloc[k2]=libBloc[k2].map(x=>x===cur?alt:x)}}})}
       const isEndoMAR=mm=>!mm.noEndo&&(svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo"));
       for(const c of SV_CONS){ const endoC=c.k==="c_endo"; if(day.imported[c.k]&&!endoC) continue;
         const need=endoC&&day.imported[c.k]?((v.cons.c_endo||[])[d]||0):consNeed(c);   // (total attendu : reprises + manquantes)
         while(day.cons[c.k].length<need){
           let who=null;
-          const lib=endoC&&libTarget&&(d===1||!day.libImp.length)&&!day.cons[c.k].some(n=>libWeek.has(n)&&d===3);
-          const okLib=n=>!lib||(!libWeek.has(n)&&freeOn(n,libTarget));
-          const pickC=list=>pickCons(list.filter(n=>!day.blocLib.includes(n)&&okLib(n)));
+          const lib=endoC&&libTarget&&(d===1||(d===0&&day.cons[c.k].length===0)||(d===3&&!day.libImp.length&&!day.cons[c.k].some(n=>libWeek.has(n))));
+          // créneau réservé aux MAR titulaires (ni volant, ni MAR « en dernier »), libre pour le bloc suivant, une seule consultation lib par semaine
+          const okLib=n=>!lib||(titu(n)&&!libWeek.has(n)&&freeOn(n,libTarget));
+          const E=LIBIDX[`${di}|${c.k}|${svSlotId(d,day.cons[c.k].length,need)}`]||null, tg=E?(n=>libToGive(n,E)):null;
+          const pickC=list=>pickCons(list.filter(n=>!day.blocLib.includes(n)&&okLib(n)),tg);
           const away=isM(c)?inConsM:inCons;   // consultants de la même demi-journée
           const nH=k=>isM(c)?svNeed(k,d):svNeedPM(k,d);   // MAR à garder au bloc sur la demi-journée de la consultation
-          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=endoC?pickC(day.assign[c.sect]):pickCons(day.assign[c.sect]) }
+          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=endoC?pickC(day.assign[c.sect]):pickCons(day.assign[c.sect],tg) }
           else{ for(const k of order) if(day.assign[k].filter(n=>!away.has(n)).length>nH(k)){who=pickCons(day.assign[k]); if(who) break}
             if(!who){const mm=take("__any",x=>(tot[x.name]+1)/rate(x)); if(mm){who=mm.name; tot[mm.name]++}} }
           // endoscopie : sinon un MAR d'endoscopie disponible vient faire la consultation (matin en endoscopie)
-          if(!who&&endoC){const mm=pool.filter(x=>isEndoMAR(x)&&!overQ(x)&&okLib(x.name)).sort((a,b)=>cc(a.name)/rate(a)-cc(b.name)/rate(b)||a.name.localeCompare(b.name))[0];
+          if(!who&&endoC){const mm=pool.filter(x=>isEndoMAR(x)&&!overQ(x)&&okLib(x.name)&&!(tg&&x.auto&&tg(x.name)>0)).sort((a,b)=>(tg?tg(a.name)-tg(b.name):0)||cc(a.name)/rate(a)-cc(b.name)/rate(b)||a.name.localeCompare(b.name))[0];
             if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(mm.name); cnt[mm.name].endo=(cnt[mm.name].endo||0)+1; tot[mm.name]++; who=mm.name}}
           if(!who){day.alerts.push(`${c.l} : non couverte (${endoC&&lib?"consultation lib : aucun MAR d'endoscopie libre pour le bloc suivant":`sécurité au bloc${c.sect?` en ${svSectLabel(c.sect).toLowerCase()}`:""}`})`); break}
           day.cons[c.k].push(who); (isM(c)?inConsM:inCons).add(who); consCnt[who]=(consCnt[who]||0)+1; if(cnt[who]) cnt[who].__cons=cc(who)+1;
@@ -2697,7 +2772,7 @@ function renderSvc(){
       (rotJ(m.name)&&rotJ(m.name)<=5?[0,1,2,3].map(t=>`<td class="note">Réa / bloc<br><small>${esc(svSectLabel(v.rotBloc[t]||"endo"))}</small></td>`).join(""):
       [0,1,2,3].map(t=>{const q=(m.q||[])[t]||"", qb=(m.qb||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],["reabloc","Réa / bloc"],...SV_SECT.filter(x=>x.k!=="rea"||q==="rea"||m.onlyRea).map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select>`+
         (q==="reabloc"?`<br><label style="flex-direction:row;align-items:center;gap:4px;margin-top:4px;font-size:.85em">Bloc <select data-sv="qb" data-t="${t}" data-i="${i}" style="font-size:.95em">`+[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${qb===k?" selected":""}>${l}</option>`).join("")+`</select></label>`:"")+`</td>`}).join(""))+
-      `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-left:10px" title="Planifié en dernier : seulement s'il manque quelqu'un"><input type="checkbox" data-sv="splast" data-i="${i}"${m.last?" checked":""}> En dernier</label></td>`+
+      `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-left:10px" title="Planifié en dernier : seulement s'il manque quelqu'un"><input type="checkbox" data-sv="splast" data-i="${i}"${m.last?" checked":""}> En dernier</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-left:10px" title="Consultations libérales : ne donne ni ne reçoit de patients"><input type="checkbox" data-sv="spauto" data-i="${i}"${m.auto?" checked":""}> Autonome</label></td>`+
       `<td style="white-space:nowrap">${["L","M","M","J","V"].map((l,d)=>`<label style="flex-direction:column;display:inline-flex;align-items:center;font-size:.75em;margin-right:2px" title="${DAYS[d]}">${l}<input type="checkbox" data-sv="day" data-d="${d}" data-i="${i}"${!m.days||m.days[d]?" checked":""}></label>`).join("")}</td>`+
       `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
@@ -2710,14 +2785,14 @@ function renderSvc(){
   const out=document.getElementById("svOut");
   if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe du service (en bas de page).</p>`; return}
   const from=mondayOf(parse(fromEl.value)), n=+document.getElementById("svWeeks").value, weeks=svWeeks(from,n);
-  const badge=wk=>wk.gen?` <span class="chip" style="background:#dff1e6">Généré le ${fmtLong.format(new Date(wk.gen))}</span>${wk.stale?' <span class="chip" style="background:#fde2e0" title="Des absences ont changé depuis la génération">Absences modifiées : à régénérer</span>':""}`:` <span class="chip">Aperçu (non généré)</span>`;
+  const badge=wk=>iso(addDays(wk.monday,4))<iso(new Date())&&wk.gen?` <span class="chip" style="background:#e3e6e8" title="Journées passées : plus recalculées (corrections à la main possibles dans Consult. libérales)">Passé · figé</span>`:wk.gen?` <span class="chip" style="background:#dff1e6">Généré le ${fmtLong.format(new Date(wk.gen))}</span>${wk.stale?' <span class="chip" style="background:#fde2e0" title="Des absences ont changé depuis la génération">Absences modifiées : à régénérer</span>':""}`:` <span class="chip">Aperçu (non généré)</span>`;
   const noRep=wk=>wk.days.every(d=>d.noRep), triOf=wk=>"T"+(Math.floor(addDays(wk.monday,3).getMonth()/3)+1);
-  out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe ou Répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}</th>`).join("")}</tr></thead><tbody>`+
+  out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe ou Répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}${dd.holiday?' <small style="color:var(--crit)">férié</small>':""}</th>`).join("")}</tr></thead><tbody>`+
     SV_SECT.filter(x=>v.needs[x.k].rooms.some(Number)||wk.days.some(dd=>dd.assign[x.k].length)).map(x=>`<tr><th scope="row">${x.l}</th>${wk.days.map((dd,d)=>{const a=dd.assign[x.k], nb=svNeed(x.k,d), cm=dd.consM||new Set(), am=a.filter(n=>!Object.values(dd.cons).flat().includes(n)||cm.has(n)), mo=a.filter(n=>!cm.has(n)), short=dd.imported[x.k]?a.length<nb:(a.filter(n=>!cm.has(n)).length<nb||a.filter(n=>cm.has(n)||!Object.values(dd.cons).flat().includes(n)).length<svNeedPM(x.k,d));
       const rp=svRoomsPM(x.k,d), ra=v.needs[x.k].rooms[d]||0, rpSet=((v.needs[x.k].roomsPM||[])[d]??"")!=="";
       return `<td${short?' style="background:#fde2e0"':""}><small style="color:var(--muted)">${ra}${rpSet?` (ap-m ${rp} maintenue${rp>1?"s":""})`:""} ${v.needs[x.k].per>1?"salle(s)":"poste(s)"}</small><br>${a.map(n=>esc(n)+(cm.has(n)?" <small>(ap-m)</small>":am.includes(n)?"":" <small>(matin)</small>")).join(", ")||"—"}</td>`}).join("")}</tr>`).join("")+
     SV_CONS.filter(c=>wk.days.some((dd,d)=>dd.cons[c.k].length||(v.cons[c.k]||[])[d])).map(c=>`<tr><th scope="row">${c.l} </th>${wk.days.map((dd,d)=>{const need=(v.cons[c.k]||[])[d]||0, l=dd.cons[c.k], h=((v.chours||{})[c.k]||[])[d];
-      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map(n=>esc(n)+((dd.libC||[]).includes(n)||(dd.libImp||[]).includes(n)?" <small>(lib)</small>":"")).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
+      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map((n,ix)=>esc(n)+((dd.libC||[]).includes(n)||(dd.libImp||[]).includes(n)?" <small>(lib)</small>":"")+libMark(iso(dd.date),c.k,svSlotId(d,ix,Math.max(need,l.length)))).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
     `<tr><th scope="row">Absents</th>${wk.days.map(dd=>`<td>${dd.absent.map(x=>`${esc(x.name)} <small>(${esc(x.motif)})</small>`).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Non placés <small class="note">(ni absents ni affectés)</small></th>${wk.days.map(dd=>`<td>${dd.free.map(esc).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Alertes</th>${wk.days.map(dd=>`<td style="color:var(--crit)">${dd.alerts.map(esc).join("<br>")}</td>`).join("")}</tr>`+
@@ -2727,7 +2802,12 @@ function renderSvc(){
 }
 // Planning généré : enregistré semaine par semaine (state.svGen), il remplace l'aperçu calculé
 function svWeeks(from,n){
-  const live=svPlan(from,n), G=(state.svGen||{}).weeks||{};
+  const live=svPlan(from,n); state.svGen=state.svGen||{weeks:{}}; const G=state.svGen.weeks;
+  // journées passées figées : une semaine terminée (répartition faite) est enregistrée une fois et n'est plus recalculée
+  const today=iso(new Date()); let froze=false;
+  live.forEach(wk=>{const k=iso(wk.monday); if(!G[k]&&iso(addDays(wk.monday,4))<today&&!wk.days.some(d=>d.noRep)){
+    G[k]={at:new Date().toISOString(),auto:1,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib}))}; froze=true}});
+  if(froze) setTimeout(save,0);
   return live.map(wk=>{const g=G[iso(wk.monday)]; if(!g) return wk;
     const days=g.days.map((x,i)=>({...x,date:addDays(wk.monday,i),di:iso(addDays(wk.monday,i)),consM:new Set(x.consM||[])}));
     // absences modifiées depuis la génération ?
@@ -2736,7 +2816,9 @@ function svWeeks(from,n){
 }
 function svGenerate(from,n){
   state.svGen=state.svGen||{weeks:{}}; const at=new Date().toISOString();
-  svPlan(from,n).forEach(wk=>{state.svGen.weeks[iso(wk.monday)]={at,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported}))}});
+  const today=iso(new Date());
+  svPlan(from,n).forEach(wk=>{if(iso(addDays(wk.monday,4))<today&&state.svGen.weeks[iso(wk.monday)]) return;   // passé : figé
+    state.svGen.weeks[iso(wk.monday)]={at,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib}))}});
   save();
 }
 // trimestre : semaines dont le jeudi tombe dans le trimestre (T1 = janvier à mars…)
@@ -2754,7 +2836,7 @@ document.getElementById("svGen").onclick=()=>{const from=mondayOf(parse(document
   const tri=document.getElementById("svTri"), tl=tri.value?tri.options[tri.selectedIndex].text+" : ":"";
   svGenerate(from,n); renderSvc(); document.getElementById("svMsg").textContent=`${tl}planning généré pour ${n} semaine(s) à partir du ${fmtLong.format(from)}. Il ne change plus, même si les absences changent : régénérez si besoin.`};
 document.getElementById("svGenClear").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value, G=(state.svGen||{}).weeks||{};
-  const ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]); if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré sur cette période."; return}
+  const today=iso(new Date()), ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]&&iso(addDays(parse(k),4))>=today);   // semaines passées : figées if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré sur cette période."; return}
   if(!confirm(`Effacer le planning généré de ${ks.length} semaine(s) ?`)) return; ks.forEach(k=>delete G[k]); save(); renderSvc()};
 // Nombre de MAR par secteur et par trimestre (répartition) : affichage et ajustement
 // fixé pour un trimestre (JPG : renfort d'endoscopie au T1 seulement)
@@ -2802,6 +2884,16 @@ function renderCounts(){const el=document.getElementById("svCnt"); if(!el) retur
       return `<td><div style="font-size:.8em;color:var(--muted)">${ms.length+fixed.length}${rs?` + ${rs.toFixed(0)} roulement`:""} MAR</div>${fixed.map(m=>`<span class="chip" style="margin:1px 2px" title="fixé pour ce trimestre">${esc(m.name)} (fixe)</span>`).join("")}${ms.map(([m,i])=>chip(m,i,t,"passe en Volant")).join("")}<br>${addSel(x.k,t)}</td>`}).join("")}</tr>`).join("")+
     `<tr><td class="note">Volants</td>${T.map(t=>`<td>${L(t,m=>svMovable(m,t)&&(m.q||[])[t]==="vol").map(([m,i])=>chip(m,i,t,"passe sans répartition")).join("")}${v.team.filter(m=>m.last).map(m=>`<span class="chip" style="margin:1px 2px" title="En dernier">${esc(m.name)} (en dernier)</span>`).join("")}</td>`).join("")}</tr>`+
     `<tr><td class="note">Sans répartition (—)</td>${T.map(t=>`<td class="note">${L(t,m=>svMovable(m,t)&&!((m.q||[])[t])).map(([m])=>esc(m.name)).join(", ")||"—"}</td>`).join("")}</tr></tbody></table>`}
+/* ---------- Consultations libérales : aides ---------- */
+const DAYK=["lun","mar","mer","jeu","ven"], DAYF=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
+// créneau : jour + numéro s'il y a plusieurs consultations ce jour-là (endoscopie : lun1, lun2, mar, mer, jeu1, jeu2)
+const svSlotId=(d,i,n)=>DAYK[d]+(n>1?String(i+1):"");
+const svSlotLabel=slot=>{const d=DAYK.indexOf(slot.slice(0,3)), n=slot.slice(3); return DAYF[d]+(n?" C"+n:"")};
+const libAuto=n=>{const m=svc().team.find(x=>svKey(x.name)===svKey(n)); return !!(m&&m.auto)};
+// présent un jour donné (absence, jour non travaillé) ; un férié n'est pas une absence (sans objet)
+function presentOn(n,di){const m=svc().team.find(x=>svKey(x.name)===svKey(n)), g=parse(di).getDay()-1; return !svAbsent(n,di)&&!(m&&m.days&&!m.days[g])}
+// patients qu'un MAR aurait à donner s'il assurait ce créneau : jours de bloc (valides) où il serait absent
+const libToGive=(n,E)=>E.reduce((a,e)=>a+(e.bloc>e.consult&&!isHoliday(e.bloc)&&!presentOn(n,e.bloc)?(+e.nb||0):0),0);
 // un trimestre n'est calculé que si sa répartition de secteur est faite (au moins un MAR réparti dans un secteur, hors roulement, LC, volants)
 const svRepDone=(t,v)=>(v||svc()).team.some(m=>m.name&&!svIsRot(m)&&!m.onlyRea&&!m.last&&!svFixedAt(m,t)&&(m.q||[])[t]&&(m.q||[])[t]!=="vol");
 // desiderata de secteur : m.des[t]=[1er choix, 2e choix]
@@ -2904,6 +2996,143 @@ document.getElementById("svCnt").addEventListener("change",e=>{const k=e.target.
 document.getElementById("optRes").addEventListener("click",e=>{if(e.target.id!=="optApply"||!optProp) return; const v=svc(), r=optProp;
   r.changes.forEach(c=>{const m=v.team.find(x=>x.name===c.name); if(!m) return; m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[r.t]=c.to});
   save(); renderSvc(); document.getElementById("optRes").innerHTML=`<p class="note" style="color:var(--accent);font-weight:700">Nombres de MAR du T${r.t+1} ${r.y} appliqués (${r.changes.length} MAR déplacés). Pensez à régénérer le planning de ce trimestre s'il était déjà généré.</p>`; optProp=null});
+/* ---------- Consultations libérales ---------- */
+// Patients libéraux : { id, sect (consultation : c_endo…), consult 'AAAA-MM-JJ', slot 'lun1|lun2|mar|mer|jeu1|jeu2…', bloc 'AAAA-MM-JJ', nb, info, donneA:[{mar,nb}], mar? (correction à la main) }
+// Aucune identité patient : uniquement des dates et des nombres.
+const LIB_SHOWPAST={v:false}; let libGive=null;
+const fdm=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit"}), fwd=new Intl.DateTimeFormat("fr-FR",{weekday:"short"});
+const dLab=di=>{const d=parse(di); return `${fwd.format(d)} ${fdm.format(d)}`}, dm=di=>fdm.format(parse(di));
+const consOf=k=>SV_CONS.find(c=>c.k===k)||{l:k,sect:""};
+// journée du planning du service (calcul ou version figée / générée), mise en cache le temps d'un affichage
+let libDayCache={};
+function libDay(di){const mo=iso(mondayOf(parse(di))); if(!(mo in libDayCache)){try{libDayCache[mo]=svc().team.length?svWeeks(parse(mo),1)[0]:null}catch(e){libDayCache[mo]=null}}
+  const w=libDayCache[mo]; return w?w.days.find(d=>iso(d.date)===di)||null:null}
+const slotIdx=slot=>{const n=slot.slice(3); return n?(+n-1):0};
+// MAR qui assure la consultation : correction à la main, sinon planning du service
+function libPlanned(e){const d=libDay(e.consult); if(!d||d.noRep||d.holiday) return null; return ((d.cons||{})[e.sect||"c_endo"]||[])[slotIdx(e.slot)]||null}
+const libConsMar=e=>e.mar||libPlanned(e);
+const given=e=>(e.donneA||[]).reduce((a,g)=>a+(+g.nb||0),0);
+// contrôle d'une ligne (un jour de bloc)
+function libStatus(e){const c=libConsMar(e), own=(+e.nb||0)-given(e), parts=[];
+  if(isHoliday(e.bloc)) return {k:"na",txt:"sans objet (férié)",ok:0,give:0,warn:0,na:+e.nb||0,cons:c};
+  if(!c) return {k:"na",txt:"sans objet (hors période)",ok:0,give:0,warn:0,na:+e.nb||0,cons:c};
+  if(e.bloc<=e.consult) return {k:"warn",txt:"⚠️ à vérifier : date incohérente",ok:0,give:0,warn:+e.nb||0,na:0,cons:c};
+  let ok=0,give=0,warn=0; const why=[];
+  if(e.mar&&libPlanned(e)&&svKey(e.mar)!==svKey(libPlanned(e))) why.push(`autre MAR que le planning (${libPlanned(e)})`);
+  if(own>0){ if(presentOn(c,e.bloc)) ok+=own; else if(libAuto(c)){warn+=own; why.push(`${c} (autonome) absent le ${dm(e.bloc)}`)} else give+=own }
+  (e.donneA||[]).forEach(g=>{ if(presentOn(g.mar,e.consult)&&presentOn(g.mar,e.bloc)&&!isHoliday(e.consult)) ok+=+g.nb||0; else {warn+=+g.nb||0; why.push(`receveur ${g.mar} indisponible`)} });
+  if(why.length&&!warn){warn=ok; ok=0}
+  const k=warn?"warn":give?"give":"ok";
+  return {k,txt:k==="ok"?"✅ MAR présent au bloc":k==="give"?"🔁 à donner":"⚠️ à vérifier : "+why.join(" ; "),ok,give,warn,na:0,cons:c}}
+// MAR possibles pour le créneau : patients à donner, ou raison d'impossibilité
+function libCandidates(g){const v=svc(), c=consOf(g.sect), t=Math.floor(parse(g.consult).getMonth()/3), sect=c.sect, rb=(v.rotBloc||[])[t]||"endo", E=g.items;
+  const lib=g.sect==="c_endo"&&(g.slot==="mar"||g.slot==="jeu1"||(g.slot==="lun1"&&isHoliday(iso(addDays(parse(g.consult),1)))));
+  return v.team.filter(m=>m.name&&!m.auto&&!m.last&&!m.onlyRea&&!(sect==="endo"&&m.noEndo)&&((m.q||[])[t]===sect||(svIsRot(m)&&rb===sect)||((m.q||[])[t]==="reabloc"&&(m.qb||[])[t]===sect)||(m.fixedT||[]).includes(t)&&(m.q||[])[t]===sect))
+    .map(m=>{const n=m.name; let why=""; const day=libDay(g.consult), where=day&&!day.noRep&&!day.holiday?Object.keys(day.assign).find(k=>day.assign[k].includes(n)):null;
+      const other=day&&Object.entries(day.cons||{}).some(([k,l])=>k!==g.sect&&k!=="__bloc"&&l.includes(n));
+      if(!presentOn(n,g.consult)) why=`absent le ${dm(g.consult)}`; else if(lib&&(m.q||[])[t]==="vol") why="non titulaire";
+      else if(where&&where!==sect) why=`en ${svSectLabel(where).toLowerCase()} ce jour`; else if(day&&(day.blocLib||[]).includes(n)) why="au bloc l'après-midi";
+      else if(other) why="autre consultation l'après-midi";
+      return {n,why,tg:why?null:libToGive(n,E)}}).sort((a,b)=>(a.why?1:0)-(b.why?1:0)||(a.tg??99)-(b.tg??99)||a.n.localeCompare(b.n))}
+// créneaux de consultation à venir (hors jours passés, fériés, créneaux fermés)
+function libSlots(ck,weeks){const v=svc(), out=[], today=iso(new Date()), n0=(v.cons[ck]||[]);
+  for(let i=0;i<weeks*7;i++){const dt=addDays(mondayOf(new Date()),i), g=dt.getDay()-1, di=iso(dt); if(g<0||g>4||di<today||isHoliday(di)) continue;
+    const n=+n0[g]||0; for(let j=0;j<n;j++){const slot=svSlotId(g,j,n), d=libDay(di), who=d&&!d.noRep&&!d.holiday?((d.cons||{})[ck]||[])[j]:null; out.push({di,slot,who})}}
+  return out}
+function libGroups(){const G={}; (state.lib||[]).forEach(e=>{const k=`${e.consult}|${e.sect||"c_endo"}|${e.slot}`; (G[k]=G[k]||{key:k,consult:e.consult,sect:e.sect||"c_endo",slot:e.slot,items:[]}).items.push(e)});
+  return Object.values(G).sort((a,b)=>a.consult.localeCompare(b.consult)||a.slot.localeCompare(b.slot))}
+// décompte par praticien sur une période
+function libCount(from,to){const R={}, r=n=>R[n]=R[n]||{vus:0,op:0,donnes:0,recus:0,adonner:0};
+  (state.lib||[]).filter(e=>e.consult>=from&&e.consult<=to).forEach(e=>{const s=libStatus(e), c=s.cons; if(!c) return; const own=(+e.nb||0)-given(e);
+    r(c).vus+=+e.nb||0; if(s.k!=="na"&&own>0){ if(presentOn(c,e.bloc)) r(c).op+=own; else r(c).adonner+=own }
+    (e.donneA||[]).forEach(g=>{r(c).donnes+=+g.nb||0; r(g.mar).recus+=+g.nb||0; if(s.k!=="na"&&presentOn(g.mar,e.bloc)) r(g.mar).op+=+g.nb||0})});
+  return R}
+function libCountRows(y,t){const ws=svTriWeeks(y,t), R=libCount(iso(ws[0]),iso(addDays(ws[ws.length-1],4))), names=Object.keys(R).sort((a,b)=>a.localeCompare(b)), T={vus:0,op:0,donnes:0,recus:0,adonner:0};
+  names.forEach(n=>Object.keys(T).forEach(k=>T[k]+=R[n][k])); return {R,names,T}}
+function libCountHTML(y,t){const {R,names,T}=libCountRows(y,t), row=(n,x,b)=>`<tr${b?' style="font-weight:700"':""}><td>${esc(n)}</td>${["vus","op","donnes","recus","adonner"].map(k=>`<td class="num"${k==="adonner"&&x[k]?' style="color:var(--crit)"':""}>${x[k]}</td>`).join("")}</tr>`;
+  return names.length?`<table class="list" style="width:auto"><thead><tr><th>MAR</th><th class="num">Vus en consultation</th><th class="num">Opérés au bloc</th><th class="num">Donnés</th><th class="num">Reçus</th><th class="num">À donner</th></tr></thead><tbody>${names.map(n=>row(n,R[n])).join("")}${row("Total",T,1)}</tbody></table>`:`<p class="empty">Aucun patient libéral sur le T${t+1} ${y}.</p>`}
+function triOptions(sel){const y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=sel.value, now=new Date();
+  sel.innerHTML=[y0-1,y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
+  sel.value=cur||`${now.getFullYear()}-${Math.floor(now.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=4}
+// liste des secteurs ayant des consultations
+const libSects=()=>SV_CONS.filter(c=>(svc().cons[c.k]||[]).some(Number));
+function libFillForm(){const v=svc(), ss=document.getElementById("lbSect"), sk=ss.value||"c_endo";
+  ss.innerHTML=libSects().map(c=>`<option value="${c.k}">${esc(c.l)}</option>`).join(""); ss.value=libSects().some(c=>c.k===sk)?sk:(libSects()[0]||{}).k;
+  const cs=document.getElementById("lbCons"), cv=cs.value, sl=libSlots(ss.value,12);
+  cs.innerHTML=sl.length?sl.map(x=>`<option value="${x.di}|${x.slot}">${dLab(x.di)} · ${svSlotLabel(x.slot)} · ${esc(x.who||"—")}</option>`).join(""):`<option value="">Aucun créneau à venir</option>`; if(cv&&sl.some(x=>`${x.di}|${x.slot}`===cv)) cs.value=cv;
+  libFillBloc()}
+function libFillBloc(){const cs=document.getElementById("lbCons").value, bs=document.getElementById("lbBloc"), bv=bs.value; if(!cs){bs.innerHTML=""; return}
+  const c=cs.split("|")[0], o=[]; for(let i=1;i<=70;i++){const dt=addDays(parse(c),i), g=dt.getDay()-1, di=iso(dt); if(g<0||g>4||isHoliday(di)) continue; o.push(`<option value="${di}">${dLab(di)}</option>`)}
+  bs.innerHTML=o.join(""); if(bv) bs.value=bv}
+function renderLib(){libDayCache={}; libFillForm(); const v=svc(), out=document.getElementById("lbOut"), today=iso(new Date());
+  let only=false; try{only=localStorage.getItem("planning-mar-libonly")==="1"}catch(e){} document.getElementById("lbOnly").checked=only;
+  const groups=libGroups(), past=groups.filter(g=>g.consult<today), shown=groups.filter(g=>LIB_SHOWPAST.v||g.consult>=today);
+  const C={pat:0,ok:0,give:0,warn:0,na:0};
+  let h=`<table class="list"><thead><tr><th>Jour de bloc</th><th class="num">Patients</th><th>MAR au bloc</th><th>Contrôle</th><th></th></tr></thead><tbody>`, any=false;
+  for(const g of shown){const c=consOf(g.sect), st=g.items.map(e=>[e,libStatus(e)]);
+    st.forEach(([e,s])=>{C.pat+=+e.nb||0; C.ok+=s.ok; C.give+=s.give; C.warn+=s.warn; C.na+=s.na});
+    const rows=st.filter(([e,s])=>!only||s.give>0); if(only&&!rows.length) continue; any=true;
+    const cons=libConsMar(g.items[0]), planned=libPlanned(g.items[0]), auto=cons&&libAuto(cons), cand=auto?[]:libCandidates(g);
+    const recap=auto?"":`<div class="note" style="margin-top:2px">Patients à donner selon le MAR : ${cand.map(x=>x.why?`<span style="color:var(--muted)">${esc(x.n)} ✗ ${esc(x.why)}</span>`:`${svKey(x.n)===svKey(cons||"")?"<strong>✓ ":""}${esc(x.n)} ${x.tg}${svKey(x.n)===svKey(cons||"")?"</strong>":""}`).join(" · ")||"—"}</div>`;
+    h+=`<tr style="background:var(--accent-bg,#e6f2f1)"><td colspan="5"><strong>${dLab(g.consult)} · ${svSlotLabel(g.slot)}</strong>${g.sect!=="c_endo"?` · ${esc(c.l)}`:""} · ${g.items.reduce((a,e)=>a+(+e.nb||0),0)} patient(s) · consultation : <strong>${esc(cons||"—")}</strong>${auto?" (autonome)":""}
+      <select data-lbfix="${g.key}" title="Correction à la main du MAR de la consultation" style="font-size:.8em;margin-left:6px"><option value="">${planned?`planning (${esc(planned)})`:"planning"}</option>${v.team.filter(m=>m.name).map(m=>`<option${g.items[0].mar&&svKey(g.items[0].mar)===svKey(m.name)?" selected":""}>${esc(m.name)}</option>`).join("")}</select>${recap}</td></tr>`;
+    for(const [e,s] of rows){const own=(+e.nb||0)-given(e);
+      h+=`<tr><td style="padding-left:18px">${dLab(e.bloc)}${e.info?` <small class="note">${esc(e.info)}</small>`:""}</td><td class="num">${e.nb}</td><td>${own>0?esc(s.cons||"—")+(own<e.nb?` (${own})`:""):""}${(e.donneA||[]).map((x,j)=>`${own>0?" · ":""}→ ${esc(x.mar)} (${x.nb}) <button class="btn small ghost" data-lbback="${e.id}|${j}" title="Rendre au MAR de la consultation">↩ Reprendre</button>`).join("")}</td>
+        <td>${s.txt}</td><td style="white-space:nowrap">${!auto&&s.cons&&own>0&&s.k!=="na"?`<button class="btn small" data-lbgive="${e.id}">Donner…</button> `:""}<button class="btn small danger ghost" data-lbdel="${e.id}" title="Supprimer cette ligne">✕</button></td></tr>`;
+      if(libGive===e.id) h+=`<tr><td colspan="5">${libGiveForm(e,s.cons,own)}</td></tr>`}}
+  h+=`</tbody></table>`;
+  document.getElementById("lbCnt").innerHTML=[["Patients",C.pat],["MAR présent au bloc",C.ok],["À donner",C.give],["À vérifier",C.warn],["Sans objet",C.na]].map(([l,n])=>`<span class="chip" style="margin-right:6px">${l} : <strong>${n}</strong></span>`).join("");
+  out.innerHTML=any?h:`<p class="empty">${only?"Aucun jour de bloc avec des patients à donner.":"Aucun patient libéral à venir."}</p>`;
+  const pb=document.getElementById("lbPast"); pb.hidden=!past.length; pb.textContent=LIB_SHOWPAST.v?"Masquer les consultations passées":`Afficher les consultations passées (${past.length})`;
+  const ts=document.getElementById("lbTri"); triOptions(ts); const [y,t]=ts.value.split("-").map(Number); document.getElementById("lbCpt").innerHTML=libCountHTML(y,t)}
+// formulaire « Donner… » : nombre de patients et MAR receveur (présent le jour de la consultation et le jour du bloc)
+function libGiveForm(e,cons,own){const v=svc(), sel=document.getElementById("lbTo")?document.getElementById("lbTo").value:"";
+  const opts=v.team.filter(m=>m.name&&!m.auto&&svKey(m.name)!==svKey(cons||"")).map(m=>{const a=presentOn(m.name,e.consult), b=presentOn(m.name,e.bloc);
+    const why=!a&&!b?`absent le ${dm(e.consult)} (consultation) et le ${dm(e.bloc)} (bloc)`:!a?`absent le ${dm(e.consult)} (jour de consultation)`:!b?`absent le ${dm(e.bloc)} (jour de bloc)`:"";
+    return {n:m.name,ok:!why,lab:why?`✗ ${m.name} — ${why}`:`✓ ${m.name} — présent le ${dm(e.consult)} et le ${dm(e.bloc)}`}}).sort((x,y)=>(y.ok-x.ok)||x.n.localeCompare(y.n));
+  const pick=sel&&opts.some(o=>o.n===sel)?sel:(opts.find(o=>o.ok)||opts[0]||{}).n||"";
+  const ind=pick?libIndispos(pick,e):[];
+  return `<div class="row" style="align-items:flex-end;gap:8px"><label>Patients à donner<select id="lbGnb">${Array.from({length:own},(_,i)=>`<option${i+1===own?" selected":""}>${i+1}</option>`).join("")}</select></label>
+    <label style="flex:1;min-width:260px">Donner à<select id="lbTo" data-lbe="${e.id}">${opts.map(o=>`<option value="${esc(o.n)}"${o.n===pick?" selected":""}${o.ok?"":" disabled"}>${esc(o.lab)}</option>`).join("")}</select></label>
+    <button class="btn small" data-lbgo="${e.id}">Donner</button><button class="btn small ghost" data-lbcancel="1">Annuler</button></div>
+    <p class="note" style="margin:4px 0 0">${pick?`Indisponibilités de ${esc(pick)} : ${ind.length?ind.map(x=>`${dm(x.from)}${x.to!==x.from?"→"+dm(x.to):""} ${esc(x.motif||"")}`).join(" ; "):"aucune autour de ces dates"}`:""}</p>`}
+function libIndispos(n,e){const j=[1,2,3,4,5,6,7,8].find(k=>svKey(nm(k))===svKey(n)), a=iso(addDays(parse(e.consult),-14)), b=iso(addDays(parse(e.bloc),14));
+  return [...(j?state.indispos.filter(x=>+x.who===j):[]),...(svc().ind||[]).filter(x=>svKey(x.who)===svKey(n))].filter(x=>x.to>=a&&x.from<=b).sort((x,y)=>x.from.localeCompare(y.from))}
+// marque « 🩺 n lib. → bloc JJ/MM » dans les cases de consultation du planning
+function libMark(di,ck,slot){const E=(state.lib||[]).filter(e=>e.consult===di&&(e.sect||"c_endo")===ck&&e.slot===slot); if(!E.length) return "";
+  return ` <small title="Consultation libérale">🩺 ${E.reduce((a,e)=>a+(+e.nb||0),0)} lib. → bloc ${[...new Set(E.map(e=>dm(e.bloc)))].join(", ")}</small>`}
+// lignes d'export (Google Sheet, Excel) : décompte par trimestre
+function libExportRows(){const ys=[...new Set((state.lib||[]).map(e=>+e.consult.slice(0,4)))].sort(), rows=[["Trimestre","MAR","Vus en consultation","Opérés au bloc","Donnés","Reçus","À donner"]];
+  ys.forEach(y=>[0,1,2,3].forEach(t=>{const {R,names,T}=libCountRows(y,t); if(!names.length) return; names.forEach(n=>rows.push([`T${t+1} ${y}`,n,R[n].vus,R[n].op,R[n].donnes,R[n].recus,R[n].adonner])); rows.push([`T${t+1} ${y}`,"Total",T.vus,T.op,T.donnes,T.recus,T.adonner])}));
+  return rows}
+document.getElementById("lbSect").onchange=()=>{document.getElementById("lbCons").value=""; libDayCache={}; libFillForm()};
+document.getElementById("lbCons").onchange=libFillBloc;
+document.getElementById("lbAdd").onclick=()=>{const cs=document.getElementById("lbCons").value, bloc=document.getElementById("lbBloc").value, msg=document.getElementById("lbMsg");
+  if(!cs||!bloc){msg.textContent="Choisissez la consultation et le jour de bloc."; return}
+  const [consult,slot]=cs.split("|"), e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),sect:document.getElementById("lbSect").value,consult,slot,bloc,nb:+document.getElementById("lbNb").value,info:document.getElementById("lbInfo").value.trim(),donneA:[]};
+  state.lib.push(e); save(); document.getElementById("lbInfo").value=""; renderLib();
+  msg.textContent=`${e.nb} patient(s) ajouté(s) : consultation ${dLab(consult)} (${svSlotLabel(slot)}), bloc ${dLab(bloc)}.`};
+document.getElementById("lbOnly").onchange=e=>{try{localStorage.setItem("planning-mar-libonly",e.target.checked?"1":"0")}catch(_){} renderLib()};
+document.getElementById("lbPast").onclick=()=>{LIB_SHOWPAST.v=!LIB_SHOWPAST.v; renderLib()};
+document.getElementById("lbTri2").onchange=()=>{const [y,t]=document.getElementById("lbTri2").value.split("-").map(Number); libDayCache={}; document.getElementById("lbCpt2").innerHTML=libCountHTML(y,t)};
+document.getElementById("lbTri").onchange=()=>{const [y,t]=document.getElementById("lbTri").value.split("-").map(Number); document.getElementById("lbCpt").innerHTML=libCountHTML(y,t)};
+document.getElementById("lbOut").addEventListener("change",e=>{const k=e.target.dataset.lbfix; if(k!=null){libGroups().find(g=>g.key===k).items.forEach(x=>{if(e.target.value) x.mar=e.target.value; else delete x.mar}); save(); renderLib(); return}
+  if(e.target.id==="lbTo"){const x=state.lib.find(z=>z.id===e.target.dataset.lbe); if(x){const v=e.target.value; renderLib(); const s=document.getElementById("lbTo"); if(s) s.value=v; const st=libStatus(x); const own=(+x.nb||0)-given(x); const tr=s&&s.closest("td"); if(tr) tr.innerHTML=libGiveForm(x,st.cons,own)}}});
+document.getElementById("lbOut").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; const D=b.dataset;
+  if(D.lbgive){libGive=D.lbgive; renderLib(); return}
+  if(D.lbcancel){libGive=null; renderLib(); return}
+  if(D.lbdel){if(!confirm("Supprimer cette ligne de patients libéraux ?")) return; state.lib=state.lib.filter(x=>x.id!==D.lbdel); save(); renderLib(); return}
+  if(D.lbback){const [id,j]=D.lbback.split("|"), x=state.lib.find(z=>z.id===id); if(x){x.donneA.splice(+j,1); save(); renderLib()} return}
+  if(D.lbgo){const x=state.lib.find(z=>z.id===D.lbgo), to=document.getElementById("lbTo").value, nb=+document.getElementById("lbGnb").value; if(!x||!to) return;
+    if(!presentOn(to,x.consult)||!presentOn(to,x.bloc)){alert(`${to} n'est pas présent le jour de la consultation et le jour du bloc.`); return}
+    const g=(x.donneA=x.donneA||[]).find(z=>z.mar===to); if(g) g.nb+=nb; else x.donneA.push({mar:to,nb}); libGive=null; save(); renderLib();
+    document.getElementById("lbMsg").textContent=`${nb} patient(s) donné(s) à ${to} (bloc ${dLab(x.bloc)}).`}});
+
+function renderHoli(){const h=state.holi||{add:[],del:[]}; document.getElementById("hAdd").value=(h.add||[]).join("\n"); document.getElementById("hDel").value=(h.del||[]).join("\n");
+  const y=new Date().getFullYear(), L=[y,y+1].flatMap(yy=>{const o=[]; for(let d=new Date(yy,0,1);d.getFullYear()===yy;d=addDays(d,1)){const di=iso(d); if(isHoliday(di)&&d.getDay()>0&&d.getDay()<6) o.push(di)} return o});
+  document.getElementById("hList").textContent="Jours fériés en semaine : "+L.map(di=>dLab(di)+" "+di.slice(0,4)).join(", ")}
+document.getElementById("hSave").onclick=()=>{const rd=id=>document.getElementById(id).value.split(/[\s,;]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+  state.holi={add:rd("hAdd"),del:rd("hDel")}; save(); renderHoli()};
 // Vue trimestrielle du service entier
 const TRI_L={rea:"R",endo:"E",visc:"V",ortho:"O",orl:"L",radio:"C",mater:"M",pedia:"P"};
 function renderTri(){
@@ -2959,6 +3188,7 @@ document.querySelector("main").addEventListener("change",e=>{
       if(!t.checked&&j&&j<=5){alert(`${m.name} est dans le roulement réa / bloc (poste ${j}) : pour l'en sortir, choisissez un autre MAR dans Paramètres.`); t.checked=true; return}
       m.sectors=(m.sectors||[]).filter(k=>k!=="rea"); if(t.checked) m.sectors.push("rea")}
     if(t.dataset.sv==="day"){m.days=[0,1,2,3,4].map(d=>m.days?m.days[d]:1); m.days[+t.dataset.d]=t.checked?1:0; if(m.days.every(Boolean)) delete m.days}
+    if(t.dataset.sv==="spauto"){if(t.checked) m.auto=true; else delete m.auto}
     if(t.dataset.sv==="splast"){if(t.checked) m.last=true; else delete m.last}
     if(t.dataset.sv==="sppedia"){m.specs=(m.specs||[]).filter(x=>!/^p[ée]dia$/i.test(x.trim())); if(t.checked) m.specs.push("Pédia")}
     if(t.dataset.sv==="q"){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t.dataset.t]=t.value; if(t.value==="reabloc"){m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); if(!m.qb[+t.dataset.t]) m.qb[+t.dataset.t]="endo"}}
@@ -2999,6 +3229,7 @@ document.getElementById("svXlsx").onclick=async()=>{
     if(!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
     const wb=new ExcelJS.Workbook(), from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value;
     svWeeks(from,n).forEach(wk=>trameSheet(wb,"S"+isoWeek(wk.monday)+" "+wk.monday.getFullYear(),trameValues(wk.W,wk)));
+    if((state.lib||[]).length){const ws=wb.addWorksheet("Patients libéraux"); libExportRows().forEach(r=>ws.addRow(r)); ws.getRow(1).font={bold:true}; ws.columns.forEach(c=>c.width=18)}
     const buf=await wb.xlsx.writeBuffer(), a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
     a.download=`planning-service-complet-S${isoWeek(from)}${n>1?"-S"+isoWeek(addDays(from,7*(n-1))):""}.xlsx`; a.click();
@@ -3049,7 +3280,7 @@ async function cloudPush(){
   cloud.busy=true; cloudStatus("En ligne · enregistrement…","");
   try{
     const T=sheetTables();
-    const res=await cloudCall({action:"save",version:cloud.version,state,rea:T.rea,hebdo:T.hebdo,trame:T.trame});
+    const res=await cloudCall({action:"save",version:cloud.version,state,rea:T.rea,hebdo:T.hebdo,trame:T.trame,lib:T.lib});
     if(res.ok){cloud.version=res.version; cloud.dirty=false; metaSave(); cloud.last=hhmm(); cloudStatus("En ligne · enregistré "+hhmm(),"ok"); cloudInfo()}
     else if(res.error==="conflict"){
       cloud.dirty=false; cloud.version=res.version; metaSave(); cloudAdopt(res.state);
