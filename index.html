@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · générer par trimestre</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa sans extérieur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -323,7 +323,7 @@ header{position:relative}
     <button class="btn ghost" id="svGenClear" style="margin-top:18px" title="Retire le planning généré de la période affichée (retour à l'aperçu calculé)">Effacer</button>
     <button class="btn ghost" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités, équipe, salles et consultations : onglet « Équipe et absences ».</p>
+  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2 ; le 3e poste de réa est tenu par un MAR de l'équipe ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités, équipe, salles et consultations : onglet « Équipe et absences ».</p>
   <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
   <div id="svOut"></div>
 
@@ -428,7 +428,7 @@ header{position:relative}
     <h2>Salles et consultations par jour</h2>
     <p class="note">Pour chaque secteur et chaque jour : nombre de salles (ou de postes) le matin, et en dessous l'après-midi (vide = comme le matin ; ex. viscéral 4 salles l'après-midi). 1 MAR pour 2 salles : 3 ou 4 salles l'après-midi demandent toutes deux 2 MAR.</p>
     <div class="scroll"><div id="svNeeds"></div></div>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2), prioritaire ; les autres postes sont tenus par des MAR de l'équipe</label>
     <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
   </div>
 </section>
@@ -2424,7 +2424,8 @@ function svPlan_(from,n){
       if(v.useRea){
         // réanimation reprise du planning réa (R1, R2, extérieur réa ; le renfort extérieur n'est pas compté)
         const C=D.cell, rea=[], endo=[], cons=[];
-        for(const j of [1,2,3,4,5,6,8]){const r=C[j].role; if(!r||r==="INDISPO") continue;
+        // (l'« Extérieur réa » du planning réa n'est pas repris : le poste est tenu par un MAR de l'équipe, nommé)
+        for(const j of [1,2,3,4,5,8]){const r=C[j].role; if(!r||r==="INDISPO") continue;
           if(r==="REA"||r==="REA_CONS") rea.push(nm(j)); if(["ENDO","CONS","CONSX","BLOC"].includes(r)) endo.push(nm(j)); if(["CONS","CONSX","REA_CONS"].includes(r)) cons.push(nm(j))}
         day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x)));
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
@@ -2438,7 +2439,8 @@ function svPlan_(from,n){
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)); if(!c.length) return null;
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
-        c.sort((a,b)=>(!!a.last-!!b.last)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
+        const nr=x=>k==="rea"&&!(x.sectors||[]).includes("rea")?1:0;   // en réa : d'abord les MAR cochés « Réa »
+        c.sort((a,b)=>(!!a.last-!!b.last)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
       const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
       // (répartition « Réa / bloc » : hors réa, le MAR va dans le bloc choisi pour le trimestre, sinon en endoscopie)
