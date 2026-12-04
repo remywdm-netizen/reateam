@@ -202,7 +202,8 @@ header{position:relative}
   .tri td.ab{background:#c9cfd2;color:#fff}
   .tri .s-rea{background:#f4c7c2}.tri .s-endo{background:#d8ecd9}.tri .s-visc{background:#dbe6f7}.tri .s-ortho{background:#f7e6c8}
   .tri .s-orl{background:#e8dcf3}.tri .s-radio{background:#f3dbe8}.tri .s-mater{background:#d6f0ee}.tri .s-pedia{background:#fff2b8}
-  table.annual td.r1abs{outline:2px solid var(--crit);outline-offset:-2px}
+  /* semaine de R1 avec des jours d'absence du MAR en R1 : couleur à part */
+  table.annual td.r1abs{background:#f5a623!important;color:#4a2a00!important;font-weight:700}
 </style>
 </head>
 <body class="locked">
@@ -218,7 +219,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · détails réanimation</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · R1 avec absence en orange</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1361,13 +1362,13 @@ function renderAnnual(){
   r1abs.sort((a,b)=>a.W.monday-b.W.monday);
   document.getElementById("anR1Btn").textContent=`R1 avec absence (${r1abs.length})`;
   const r1t=`<details class="panel" id="anR1" style="margin-top:14px"${anR1Open?" open":""}><summary style="cursor:pointer;font-weight:700">Semaines de R1 avec absence en ${y} : ${r1abs.length} (règle « aucune absence en 1re semaine de réa » non respectée)</summary>`+
-    (r1abs.length?`<p class="note">Le planning réa est figé : pour corriger, échangez le R1 avec la semaine de R1 d'un autre MAR (bouton « Échanger », puis clic sur la case R1 de l'autre MAR dans la grille). Ces cases sont encadrées en rouge dans la grille.</p><table class="list" style="width:auto"><thead><tr><th>Semaine</th><th>MAR en R1</th><th class="num">Jours</th><th>Absences</th><th></th></tr></thead><tbody>`+
+    (r1abs.length?`<p class="note">Le planning réa est figé : pour corriger, échangez le R1 avec la semaine de R1 d'un autre MAR (bouton « Échanger », puis clic sur la case R1 de l'autre MAR dans la grille). Ces cases sont en orange dans la grille.</p><table class="list" style="width:auto"><thead><tr><th>Semaine</th><th>MAR en R1</th><th class="num">Jours</th><th>Absences</th><th></th></tr></thead><tbody>`+
       r1abs.map(x=>{const w=iso(x.W.monday), mot={}; x.ab.forEach(D=>{const m=D.cell[x.j].ind.motif; (mot[m]=mot[m]||[]).push(DAYS[D.date.getDay()-1].toLowerCase())});
         return `<tr><td>S${isoWeek(x.W.monday)} · ${fmtLong.format(x.W.monday)}</td><td><strong>${esc(nm(x.j))}</strong></td><td class="num">${x.ab.length}${x.ab.length===5?" (semaine entière)":""}</td><td>${Object.entries(mot).map(([m,d])=>`${esc(m)} : ${d.join(", ")}`).join(" · ")}</td><td style="white-space:nowrap"><button class="btn small" data-r1swap="${x.j}|${w}">Échanger</button> <button class="btn small ghost" data-r1open="${w}">Ouvrir la semaine</button></td></tr>`}).join("")+`</tbody></table>`
       :`<p class="empty">Aucune absence en 1re semaine de réa cette année.</p>`)+`</details>`;
   document.getElementById("anOut").innerHTML=h+`</tbody></table>`+r1t+
     `<h3 style="margin:18px 0 8px">Bilan de l'année ${y}</h3><table class="list" style="width:auto"><thead><tr><th>MAR</th><th class="num">1res sem. de réa</th><th class="num">Part visée</th><th class="num">Écart / cycle</th><th class="num">Semaines de réa</th><th class="num">Consult. lib</th><th class="num">Écart / cycle</th><th class="num">Séries de 3 sem. de réa ou +</th><th class="num">Max R1 sur 10 sem.</th><th class="num">Max sem. d'affilée sans R1</th><th class="num">Jours d'absence</th></tr></thead><tbody>${bil}</tbody></table>`;
-  document.getElementById("anLegend").innerHTML=`<span class="t-REA" style="background:#e8a19a;color:#5a1a14">R1 : 1re semaine de réa</span><span class="t-REA">R2 : 2e semaine de réa</span><span class="t-ENDO">E : endoscopie</span><span class="t-INDISPO">C congé · F formation · M maladie · R récup. · G garde · T temps partiel · A autre (semaine entière)</span><span style="color:var(--crit)">ⁿ : jours d'absence dans la semaine</span><span>* : R1 ou R2 imposé manuellement</span><span class="dsr-l">cadre bleu : desiderata de réa 1 respecté (rouge : non respecté)</span>`;
+  document.getElementById("anLegend").innerHTML=`<span class="t-REA" style="background:#e8a19a;color:#5a1a14">R1 : 1re semaine de réa</span><span style="background:#f5a623;color:#4a2a00;font-weight:700">R1 avec jours d'absence</span><span class="t-REA">R2 : 2e semaine de réa</span><span class="t-ENDO">E : endoscopie</span><span class="t-INDISPO">C congé · F formation · M maladie · R récup. · G garde · T temps partiel · A autre (semaine entière)</span><span style="color:var(--crit)">ⁿ : jours d'absence dans la semaine</span><span>* : R1 ou R2 imposé manuellement</span><span class="dsr-l">cadre bleu : desiderata de réa 1 respecté (rouge : non respecté)</span>`;
 }
 document.getElementById("anYear").onchange=renderAnnual;
 let anR1Open=false;
