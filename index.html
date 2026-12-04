@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa 3 par le viscéral</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa 3 : viscéral si surnombre</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2459,7 +2459,10 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
       // 1er passage : un MAR à temps partiel au-delà de sa quotité n'est pas pris (il peut l'être au 2e passage, après les autres)
-      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
+      // réa : un MAR du viscéral n'est pris que si le viscéral est en surnombre ce jour-là (sinon volant)
+      const viscSur=()=>pool.filter(mm=>svQuarter(mm)==="visc").length-Math.max(0,rest("visc"));
+      const reaOK=(mm,k)=>k!=="rea"||svQuarter(mm)!=="visc"||mm.onlyRea||viscSur()>0;
+      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&reaOK(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
         const nr=x=>{if(k!=="rea") return 0; const q=svQuarter(x); return q==="rea"||x.onlyRea?0:q==="visc"?1:2};
@@ -2490,7 +2493,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       for(svPhase=1;svPhase<=2;svPhase++)
       for(let guard=0;guard<100;guard++){
         const ok=mm=>!(svPhase===1&&overQ(mm));
-        const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k)&&ok(mm))); if(!open.length) break;
+        const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k)&&ok(mm)&&reaOK(mm,k))); if(!open.length) break;
         const prio=k=>["rea","endo"].includes(k)?-1000:0;
         open.sort((a,b)=>prio(a)-prio(b)||(pool.filter(mm=>svEligible(mm,a)).length-rest(a))-(pool.filter(mm=>svEligible(mm,b)).length-rest(b)));
         const k=open[0], flex=mm=>order.filter(q=>q!==k&&rest(q)>0&&svEligible(mm,q)).length;
