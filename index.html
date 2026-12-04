@@ -210,7 +210,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · salles jusqu'à 16 h</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · volants en priorité</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -437,7 +437,7 @@ header{position:relative}
   </div>
   <div class="panel">
     <h2>Nombre de MAR par secteur</h2>
-    <p class="note">Nombre de MAR répartis dans chaque secteur, par trimestre (hors roulement réa / bloc, volants et MAR « En dernier »). Modifiez un nombre : la répartition s'ajuste en déplaçant des MAR (pris d'abord parmi les MAR sans répartition, puis dans les secteurs qui en ont le plus) ; un MAR retiré d'un secteur passe en Volant.</p>
+    <p class="note">Nombre de MAR répartis dans chaque secteur, par trimestre (hors roulement réa / bloc, volants et MAR « En dernier »). Modifiez un nombre : la répartition s'ajuste en déplaçant des MAR, pris en priorité parmi les volants, puis parmi les MAR sans répartition, puis dans les secteurs qui en ont le plus ; un MAR retiré d'un secteur passe en Volant.</p>
     <p class="note" id="svCntMsg" role="status" style="color:var(--accent);font-weight:700"></p>
     <div class="scroll"><div id="svCnt"></div></div>
     <h3 style="margin:16px 0 6px">Besoin et ressources en ETP</h3>
@@ -2756,7 +2756,9 @@ function svSetCount(k,t,want){
   // augmenter : MAR habilités dans k, d'abord sans répartition, puis pris dans le secteur qui en a le plus
   while(inK().length<want){const C=svCounts(t);
     const dw=m=>{const d=svDes(m,t); return d[0]===k?0:d[1]===k?1:2};   // d'abord les MAR qui ont choisi ce secteur
-    const c=v.team.filter(m=>svMovable(m,t)&&hab(m)&&(m.q||[])[t]!==k&&(m.q||[])[t]!=="vol").sort((a,b)=>dw(a)-dw(b)||(!!((a.q||[])[t])-!!((b.q||[])[t]))||((C[(b.q||[])[t]]||0)-(C[(a.q||[])[t]]||0))||a.name.localeCompare(b.name))[0];
+    // d'abord un volant, puis un MAR sans répartition, puis un MAR pris dans le secteur qui en a le plus (desiderata d'abord à rang égal)
+    const src=m=>{const q=(m.q||[])[t]||""; return q==="vol"?0:!q?1:2};
+    const c=v.team.filter(m=>svMovable(m,t)&&hab(m)&&(m.q||[])[t]!==k).sort((a,b)=>src(a)-src(b)||dw(a)-dw(b)||((C[(b.q||[])[t]]||0)-(C[(a.q||[])[t]]||0))||a.name.localeCompare(b.name))[0];
     if(!c) break; moves.push(`${c.name} : ${qLabel((c.q||[])[t]||"")} → ${qLabel(k)}`); setQ(c,k)}
   // diminuer : le MAR va dans un autre de ses secteurs, sinon Volant
   while(inK().length>want){const C=svCounts(t), m=inK().sort((a,b)=>((b.sectors||[]).length-(a.sectors||[]).length)||a.name.localeCompare(b.name))[0];
