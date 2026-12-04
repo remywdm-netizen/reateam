@@ -186,6 +186,7 @@ header{position:relative}
 }
 @page{size:A4 landscape;margin:8mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  table.annual td.r1abs{outline:2px solid var(--crit);outline-offset:-2px}
 </style>
 </head>
 <body class="locked">
@@ -201,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition trimestrielle</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · équipe par trimestre</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -245,6 +246,7 @@ header{position:relative}
     <label>Année<select id="anYear"></select></label>
     <button class="btn ghost" id="anPrint" style="margin-top:18px">Imprimer</button>
     <button class="btn ghost" id="anCsv" style="margin-top:18px" title="Une ligne par semaine de l'année : MAR en 1re et 2e semaine de réa">Exporter réa 1 et réa 2 (CSV)</button>
+    <button class="btn ghost" id="anR1Btn" style="margin-top:18px" title="Semaines où le MAR en 1re semaine de réa a au moins un jour d'absence">R1 avec absence</button>
     <label>Agenda de<select id="anIcsWho"></select></label>
     <label style="flex-direction:row;align-items:center;gap:6px;margin-top:18px"><input type="checkbox" id="anIcsR2" checked> avec les R2</label>
     <button class="btn ghost" id="anIcs" style="margin-top:18px" title="Fichier calendrier (.ics) avec les semaines de réa du MAR choisi, pour l'app Calendrier de l'iPhone, Google Agenda ou Outlook">Ajouter à l'agenda (iPhone)</button>
@@ -313,7 +315,7 @@ header{position:relative}
   <div id="svOut"></div>
   <details class="panel" id="svTeamBox">
     <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
-    <p class="note"><strong>Répartition par trimestre</strong> (menus T1 à T4) : le secteur où travaille le MAR pendant le trimestre, ou « Volant ». Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les MAR habilités (cases cochées : secteurs où le MAR peut aussi remplacer). « — » : selon les cases cochées seulement. Spécificités (ex. « Pédia ») : un secteur qui exige une spécificité n'est confié qu'aux MAR qui l'ont. Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies » ; T1 à T4 facultatifs : un secteur ou « Volant »).</p>
+    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. La quotité, les secteurs où le MAR peut remplacer et ses spécificités (ex. « Pédia ») viennent du fichier importé (survol du nom pour les voir). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
       <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
@@ -1251,6 +1253,7 @@ function renderAnnual(){
   mo+=`<th colspan="${span}">${new Intl.DateTimeFormat("fr-FR",{month:"short"}).format(new Date(y,cur,1))}</th>`;
   const today=iso(mondayOf(new Date()));
   let h=`<table class="annual"><colgroup><col class="c0">${weeks.map(()=>"<col>").join("")}</colgroup><thead><tr class="mo"><th></th>${mo}</tr><tr><th>Semaine</th>`+weeks.map(W=>`<th title="${fmtLong.format(W.monday)}">${isoWeek(W.monday)}</th>`).join("")+`</tr></thead><tbody>`;
+  const r1abs=[];
   for(const j of [1,2,3,4,5]){
     h+=`<tr><th scope="row">${esc(nm(j))} <span class="chip">${QUOT[j]}</span></th>`;
     weeks.forEach(W=>{
@@ -1261,7 +1264,8 @@ function renderAnnual(){
       const txt=(full?(MOT[mot]||"A"):st)+(fx?"*":""), sup=!full&&ab.length?`<sup>${ab.length}</sup>`:"";
       const ds=state.desirs.find(d=>+d.who===j&&d.monday===iso(W.monday)), dOk=ds&&desirOk(ds,st);
       const tip=`${nm(j)} · semaine ${isoWeek(W.monday)} (${fmtLong.format(W.monday)}) : ${st==="R1"?"1re semaine de réa":st==="R2"?"2e semaine de réa":st==="E"?"endoscopie":"hors réa"}`+(ab.length?` · absent ${ab.length} j (${[...new Set(ab.map(D=>D.cell[j].ind.motif))].join(", ")})`:"")+(ds?` · desiderata : ${DESIR_TXT[ds.type]} (${dOk?"respecté":"non respecté"})`:"")+(fx?` · ${st} imposé manuellement`:"");
-      h+=`<td class="${cls}${iso(W.monday)===today?" now":""}${ds?(dOk?" dsr":" dsr ko"):""}" data-j="${j}" data-w="${iso(W.monday)}" title="${esc(tip)}">${txt}${sup}</td>`;
+      if(st==="R1"&&ab.length) r1abs.push({j,W,ab});
+      h+=`<td class="${cls}${st==="R1"&&ab.length?" r1abs":""}${iso(W.monday)===today?" now":""}${ds?(dOk?" dsr":" dsr ko"):""}" data-j="${j}" data-w="${iso(W.monday)}" title="${esc(tip)}">${txt}${sup}</td>`;
     });
     h+=`</tr>`;
   }
@@ -1275,11 +1279,27 @@ function renderAnnual(){
     return `<tr><td><strong>${esc(nm(j))}</strong> <span class="chip">${QUOT[j]}</span></td><td class="num${r1Cap(j)&&f[j]>r1Cap(j)?" over":""}">${f[j]}</td><td class="num" title="${state.prorata[j]?"au prorata du temps de travail":"part égale"}">${r1Target(j,weeks.length).toFixed(1).replace(".",",")}${state.prorata[j]?" *":""}${r1Cap(j)?` (max ${r1Cap(j)})`:""}</td><td class="num${f[j]!==fRef[j]?" over":""}">${sg(f[j]-fRef[j])}</td><td class="num">${reaW}</td><td class="num">${l[j]}</td><td class="num${l[j]!==lRef[j]?" over":""}">${sg(l[j]-lRef[j])}</td><td class="num${runs[j]?" over":""}">${runs[j]||""}</td><td class="num${r1m>R1_MAX?" over":""}">${r1m}</td><td class="num${gp.ex?" over":""}" title="maximum : ${r1GapMax(j)}">${gp.max}</td><td class="num">${absD}</td></tr>`}).join("");
   {const s2=document.getElementById("anIcsWho"), v=s2.value; s2.innerHTML=[1,2,3,4,5].map(k=>`<option value="${k}">${esc(nm(k))}</option>`).join(""); if(v) s2.value=v}
   document.getElementById("anTitle").textContent=`Planning annuel ${y} · MAR réa / endoscopie`;
-  document.getElementById("anOut").innerHTML=h+`</tbody></table>`+
+  // règle « aucune absence en 1re semaine de réa » : semaines non respectées
+  r1abs.sort((a,b)=>a.W.monday-b.W.monday);
+  document.getElementById("anR1Btn").textContent=`R1 avec absence (${r1abs.length})`;
+  const r1t=`<details class="panel" id="anR1" style="margin-top:14px"${anR1Open?" open":""}><summary style="cursor:pointer;font-weight:700">Semaines de R1 avec absence en ${y} : ${r1abs.length} (règle « aucune absence en 1re semaine de réa » non respectée)</summary>`+
+    (r1abs.length?`<p class="note">Le planning réa est figé : pour corriger, échangez le R1 avec la semaine de R1 d'un autre MAR (bouton « Échanger », puis clic sur la case R1 de l'autre MAR dans la grille). Ces cases sont encadrées en rouge dans la grille.</p><table class="list" style="width:auto"><thead><tr><th>Semaine</th><th>MAR en R1</th><th class="num">Jours</th><th>Absences</th><th></th></tr></thead><tbody>`+
+      r1abs.map(x=>{const w=iso(x.W.monday), mot={}; x.ab.forEach(D=>{const m=D.cell[x.j].ind.motif; (mot[m]=mot[m]||[]).push(DAYS[D.date.getDay()-1].toLowerCase())});
+        return `<tr><td>S${isoWeek(x.W.monday)} · ${fmtLong.format(x.W.monday)}</td><td><strong>${esc(nm(x.j))}</strong></td><td class="num">${x.ab.length}${x.ab.length===5?" (semaine entière)":""}</td><td>${Object.entries(mot).map(([m,d])=>`${esc(m)} : ${d.join(", ")}`).join(" · ")}</td><td style="white-space:nowrap"><button class="btn small" data-r1swap="${x.j}|${w}">Échanger</button> <button class="btn small ghost" data-r1open="${w}">Ouvrir la semaine</button></td></tr>`}).join("")+`</tbody></table>`
+      :`<p class="empty">Aucune absence en 1re semaine de réa cette année.</p>`)+`</details>`;
+  document.getElementById("anOut").innerHTML=h+`</tbody></table>`+r1t+
     `<h3 style="margin:18px 0 8px">Bilan de l'année ${y}</h3><table class="list" style="width:auto"><thead><tr><th>MAR</th><th class="num">1res sem. de réa</th><th class="num">Part visée</th><th class="num">Écart / cycle</th><th class="num">Semaines de réa</th><th class="num">Consult. lib</th><th class="num">Écart / cycle</th><th class="num">Séries de 3 sem. de réa ou +</th><th class="num">Max R1 sur 10 sem.</th><th class="num">Max sem. d'affilée sans R1</th><th class="num">Jours d'absence</th></tr></thead><tbody>${bil}</tbody></table>`;
   document.getElementById("anLegend").innerHTML=`<span class="t-REA" style="background:#e8a19a;color:#5a1a14">R1 : 1re semaine de réa</span><span class="t-REA">R2 : 2e semaine de réa</span><span class="t-ENDO">E : endoscopie</span><span class="t-INDISPO">C congé · F formation · M maladie · R récup. · G garde · T temps partiel · A autre (semaine entière)</span><span style="color:var(--crit)">ⁿ : jours d'absence dans la semaine</span><span>* : R1 ou R2 imposé manuellement</span><span class="dsr-l">cadre bleu : desiderata de réa 1 respecté (rouge : non respecté)</span>`;
 }
 document.getElementById("anYear").onchange=renderAnnual;
+let anR1Open=false;
+document.getElementById("anR1Btn").onclick=()=>{anR1Open=true; const d=document.getElementById("anR1"); if(d){d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"})}};
+document.getElementById("anOut").addEventListener("toggle",e=>{if(e.target.id==="anR1") anR1Open=e.target.open},true);
+document.getElementById("anOut").addEventListener("click",e=>{const b=e.target.closest("button[data-r1swap],button[data-r1open]"); if(!b) return; e.stopPropagation();
+  if(b.dataset.r1open) return openWeek(b.dataset.r1open);
+  const [j,w]=b.dataset.r1swap.split("|"); swapPending={j:+j,w}; document.body.classList.add("swapping");
+  const msg=document.getElementById("anMsg"); msg.textContent=`Échange du R1 de ${nm(+j)} (semaine du ${fmtLong.format(parse(w))}) : cliquez maintenant sur la case R1 d'un autre MAR, la semaine avec laquelle échanger. Échap pour annuler.`;
+  msg.scrollIntoView({behavior:"smooth",block:"center"})},true);
 // Agenda (.ics) : une journée entière du lundi au vendredi pour chaque semaine de R1 (et de R2) du MAR
 function reaIcs(j,y,withR2){
   const d8=d=>iso(d).replace(/-/g,""), esc2=t=>String(t).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g,"\\n");
@@ -1317,7 +1337,7 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("print-a
 // clic sur une semaine : ouverture dans le planning par MAR
 // clic sur la case d'un MAR : menu des desiderata de réa 1 de la semaine (ou ouverture de la semaine)
 const anMenu=document.getElementById("anMenu");
-const openWeek=w=>{anMenu.hidden=true; document.getElementById("viewFrom").value=w; document.querySelector('nav button[data-tab="planning"]').click()};
+const openWeek=w=>{anMenu.hidden=true; document.getElementById("viewFrom").value=w; curTab="planning"; showTab("planning",subSel.planning==="service"?"mar":subSel.planning)};
 let swapPending=null;   // échange de R1 en cours : {j, w}
 document.getElementById("anOut").onclick=e=>{const td=e.target.closest("[data-w]"); if(!td) return;
   if(swapPending&&td.dataset.j){
@@ -2319,7 +2339,7 @@ const svQuarter=m=>svQ>=0&&m.q?m.q[svQ]||"":"";
 function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m);
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k);
   if(svPhase===1&&q&&q!=="vol") return q===k;
-  return q===k||(m.sectors||[]).includes(k)}
+  return q===k||q==="vol"||(m.sectors||[]).includes(k)}
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
   const v=svc(), team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
@@ -2433,11 +2453,11 @@ function renderSvc(){
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
-  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th><th class="num">Quotité %</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th style="font-size:.8em">Répartition ${x}</th>`).join("")}${SV_SECT.map(x=>`<th class="num" style="font-size:.75em" title="Peut aussi remplacer dans ce secteur">${x.l}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
-    v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px"></td><td class="num"><input type="number" data-sv="rate" data-i="${i}" value="${m.rate||100}" min="10" max="100" step="10" style="width:60px"></td>`+
-      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}" style="font-size:.85em">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
-      SV_SECT.map(x=>`<td class="num"><input type="checkbox" data-sv="sect" data-k="${x.k}" data-i="${i}"${(m.sectors||[]).includes(x.k)?" checked":""}></td>`).join("")+
-      `<td><input data-sv="specs" data-i="${i}" value="${esc((m.specs||[]).join(", "))}" placeholder="ex. Pédia" style="width:110px"></td><td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
+  // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
+  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th>${x}</th>`).join("")}<th></th></tr></thead><tbody>`+
+    v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}"></td>`+
+      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
+      `<td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
   // besoins
   document.getElementById("svNeeds").innerHTML=`<table class="list"><thead><tr><th>Secteur</th>${DAYS.slice(0,5).map(x=>`<th class="num">${x}</th>`).join("")}<th class="num">Salles par MAR</th><th>Spécificité exigée</th></tr></thead><tbody>`+
