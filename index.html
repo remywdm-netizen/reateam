@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa : LC + volants</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa 3 par le viscéral</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2416,8 +2416,8 @@ const svBloc=m=>svQ<0?"":svIsRot(m)?((svCur||svc()).rotBloc||[])[svQ]||"endo":m.
 function svEligible(m,k){const nd=(svCur||svc()).needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k||rb);
   if(m.onlyRea) return k==="rea";   // LC : réanimation uniquement
-  // réa : seul LC (réparti en réa) est fixe ; les postes non pourvus ne sont complétés que par des volants
-  if(k==="rea") return q==="rea"||rb||(svPhase===2&&q==="vol");
+  // réa : seul LC (réparti en réa) est fixe ; le 3e poste est pris en priorité par un MAR du viscéral, puis par les volants
+  if(k==="rea") return q==="rea"||rb||q==="visc"||(svPhase===2&&q==="vol");
   if(svPhase===1&&q==="vol") return false;   // volants : seulement pour compléter les postes non pourvus (phase 2)
   if(svPhase===1&&q) return q===k||rb;
   return true}   // tous les MAR peuvent travailler partout (phase 2 : compléter les postes non pourvus)
@@ -2461,7 +2461,8 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       // 1er passage : un MAR à temps partiel au-delà de sa quotité n'est pas pris (il peut l'être au 2e passage, après les autres)
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
-        const nr=x=>k==="rea"&&!(x.sectors||[]).includes("rea")?1:0;   // en réa : d'abord les MAR cochés « Réa »
+        // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
+        const nr=x=>{if(k!=="rea") return 0; const q=svQuarter(x); return q==="rea"||x.onlyRea?0:q==="visc"?1:2};
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
       const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
