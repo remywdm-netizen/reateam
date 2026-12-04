@@ -201,7 +201,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · changement MAR du roulement</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · gardes présentes</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2018,7 +2018,7 @@ async function readTableText(file){
     if(typeof v==="object"){if(v.richText) return v.richText.map(x=>x.text).join(""); if(v.text!=null) return String(v.text); if(v.result!=null) return val(v.result); if(v.formula) return ""}
     return String(v).replace(/[;\r\n]+/g," ").trim()};
   // Grille annuelle (export du classeur des gardes) : une ligne « MAR » suivie des numéros de jour, une ligne par MAR,
-  // un code par jour (V, CL, F, TP, R, A, VA, G, RG ; G2 et 18 = présent). Convertie en périodes MAR;Du;Au;Motif;Commentaire.
+  // un code par jour (V, CL, F, TP, R, A, VA, RG = absent ; G, G2 = garde ligne réa ou anesthésie et 18 = présent la journée). Convertie en périodes MAR;Du;Au;Motif;Commentaire.
   gridImport=null;
   for(const ws of wb.worksheets){const g=gridToRows(ws,val); if(g){gridImport=g; return g.text}}
   const out=[]; let head=null;
@@ -2029,7 +2029,7 @@ async function readTableText(file){
 }
 // codes de la grille → motif (null = présent, pas d'indisponibilité)
 const GRID_CODES={V:["Congé","Vacances"],CL:["Congé","Congé long"],F:["Formation",""],TP:["Temps partiel",""],R:["Récupération",""],
-  RG:["Récupération","Repos de garde"],A:["Autre","Absent de jour, garde possible"],VA:["Congé","VA"],G:["Garde",""]};
+  RG:["Récupération","Repos de garde"],A:["Autre","Absent de jour, garde possible"],VA:["Congé","VA"]};
 let gridImport=null;
 function gridToRows(ws,val){
   const MOIS=["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
