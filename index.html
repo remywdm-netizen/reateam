@@ -186,6 +186,14 @@ header{position:relative}
 }
 @page{size:A4 landscape;margin:8mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  /* blocs repliables : clic sur le titre */
+  .panel>h2:first-child,.panel>h3:first-child,.panel>.row:first-child>h2{cursor:pointer;user-select:none}
+  .panel>h2:first-child::before,.panel>h3:first-child::before,.panel>.row:first-child>h2::before{content:"▾ ";color:var(--muted);font-size:.8em}
+  .panel.collapsed>h2:first-child::before,.panel.collapsed>h3:first-child::before,.panel.collapsed>.row:first-child>h2::before{content:"▸ "}
+  .panel.collapsed>:not(:first-child){display:none!important}
+  .panel.collapsed>.row:first-child>:not(h2){display:none!important}
+  .panel.collapsed{padding-bottom:10px}
+  @media print{.panel.collapsed>:not(:first-child){display:revert!important}}
   table.annual td.r1abs{outline:2px solid var(--crit);outline-offset:-2px}
 </style>
 </head>
@@ -202,7 +210,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · desiderata de secteur</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · blocs repliables</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -1386,6 +1394,16 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("print-a
 // clic sur une semaine : ouverture dans le planning par MAR
 // clic sur la case d'un MAR : menu des desiderata de réa 1 de la semaine (ou ouverture de la semaine)
 const anMenu=document.getElementById("anMenu");
+// Blocs repliables : un clic sur le titre d'un bloc le réduit / le déplie ; état retenu dans ce navigateur
+const PKEY="planning-mar-collapsed";
+let collapsed=new Set(); try{collapsed=new Set(JSON.parse(localStorage.getItem(PKEY)||"[]"))}catch(e){}
+const panelTitle=p=>{const h=p.querySelector(":scope>h2:first-child,:scope>h3:first-child,:scope>.row:first-child>h2"); return h};
+const panelKey=p=>{const h=panelTitle(p), sec=p.closest("main>section"); if(!h) return null; const t=[...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim()||h.textContent.trim(); return (sec?sec.id:"")+"|"+t.slice(0,60)};
+function applyCollapsed(root){(root||document).querySelectorAll(".panel").forEach(p=>{const k=panelKey(p); if(k) p.classList.toggle("collapsed",collapsed.has(k))})}
+document.querySelector("main").addEventListener("click",e=>{const h=e.target.closest(".panel>h2:first-child,.panel>h3:first-child,.panel>.row:first-child>h2"); if(!h) return;
+  const p=h.closest(".panel"), k=panelKey(p); if(!k) return; p.classList.toggle("collapsed");
+  if(p.classList.contains("collapsed")) collapsed.add(k); else collapsed.delete(k); try{localStorage.setItem(PKEY,JSON.stringify([...collapsed]))}catch(_){}});
+new MutationObserver(()=>applyCollapsed()).observe(document.querySelector("main"),{childList:true,subtree:true});
 // « Ouvrir la semaine » : la semaine dans le planning du service complet
 const openWeek=w=>{anMenu.hidden=true; document.getElementById("viewFrom").value=w; document.getElementById("svFrom").value=w; document.getElementById("svTri").value=""; curTab="planning"; showTab("planning","service")};
 let swapPending=null;   // échange de R1 en cours : {j, w}
@@ -2331,7 +2349,8 @@ const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"]
 const subSel={planning:"service",recap:"prat",equipe:"ind"};
 function renderSubnav(t){
   const list=SUBTABS[t]||[];
-  document.getElementById("subnav").innerHTML=list.map(([k,l])=>`<button role="tab" data-sub="${k}" aria-selected="${subSel[t]===k}">${l}</button>`).join("");
+  document.getElementById("subnav").innerHTML=list.map(([k,l])=>`<button role="tab" data-sub="${k}" aria-selected="${subSel[t]===k}">${l}</button>`).join("")+
+    `<span style="margin-left:auto;display:inline-flex;gap:6px"><button class="btn small ghost" data-fold="1" title="Réduire tous les blocs de la page">Tout réduire</button><button class="btn small ghost" data-fold="0" title="Déplier tous les blocs de la page">Tout déplier</button></span>`;
   return list;
 }
 function showTab(t,sub){
@@ -2353,7 +2372,11 @@ function showTab(t,sub){
 }
 let curTab="planning";
 document.querySelector("header nav").onclick=e=>{const t=e.target.dataset.tab; if(!t) return; curTab=t; showTab(t)};
-document.getElementById("subnav").onclick=e=>{const k=e.target.dataset.sub; if(!k) return; showTab(curTab,k)};
+document.getElementById("subnav").onclick=e=>{
+  if(e.target.dataset.fold!=null){const on=e.target.dataset.fold==="1", sec=[...document.querySelectorAll("main>section")].find(x=>!x.hidden); if(!sec) return;
+    sec.querySelectorAll(".panel").forEach(p=>{const k=panelKey(p); if(!k) return; p.classList.toggle("collapsed",on); if(on) collapsed.add(k); else collapsed.delete(k)});
+    try{localStorage.setItem(PKEY,JSON.stringify([...collapsed]))}catch(_){} return}
+  const k=e.target.dataset.sub; if(!k) return; showTab(curTab,k)};
 renderSubnav("planning");   // (le planning est affiché au chargement des données)
 ["viewFrom","viewWeeks","onlyAlerts"].forEach(id=>document.getElementById(id).onchange=renderPlanning);
 
