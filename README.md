@@ -83,6 +83,7 @@ Cet écran génère, semaine par semaine et à la journée, le planning de tout 
 - **AFR** : n'est plus MAR d'appoint en endoscopie ; il fait partie de l'équipe du service comme les autres (plus de proposition d'appoint dans le planning réa / endo ; R1 / R2 inchangés).
 - **Réa dans le planning du service** : l'« Extérieur réa » du planning réa n'est plus repris. La réa (3 postes) est tenue par le R1 et le R2 du planning réa, puis par des MAR nommés de l'équipe : d'abord ceux cochés « Réa », à défaut n'importe quel MAR disponible.
 - **Quotité** : un MAR à temps partiel n'est pas planifié au-delà de sa part de jours depuis le début de l'année (ex. 50 % : environ un jour sur deux), sauf s'il n'y a personne d'autre. LC est réglé à 50 %, réanimation uniquement (répartition Réanimation sur les 4 trimestres).
+- **Ligne « NON PLACÉS »** (trame exportée en Excel et onglets hebdomadaires du Google Sheet, et à l'écran) : pour chaque jour, les MAR ni absents ni affectés. La ligne « infos » ne contient plus que les alertes.
 - **Salles et consultations** : nombre de salles (ou de postes) par jour et par secteur, et nombre de salles par MAR (sécurité au bloc : 1 MAR pour 2 salles ; réa, endoscopie et maternité : 1 MAR par poste). Par défaut : viscéral 5 salles, ortho 2, ORL 2, cardio/radio 1, endoscopie 3, maternité 1, réa 3. Consultations par jour avec leur horaire (vide = après-midi ; « matin » ou « 10h-12h » = le matin). Par défaut :
   - viscéral : 2 le lundi, 1 du mardi au jeudi ;
   - endoscopie : 2 le lundi, 1 le mardi et le mercredi, 2 le jeudi ;
