@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · AFR sans appoint endo</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · générer par trimestre</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -318,6 +318,7 @@ header{position:relative}
   <div class="toolbar">
     <label>Semaine du<input type="date" id="svFrom"></label>
     <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option><option>26</option><option>52</option></select></label>
+    <label>Trimestre<select id="svTri"><option value="">—</option></select></label>
     <button class="btn" id="svGen" style="margin-top:18px" title="Calcule et enregistre le planning du service pour la période affichée ; il ne change plus ensuite, même si les absences changent, jusqu'à la prochaine génération">Générer le planning</button>
     <button class="btn ghost" id="svGenClear" style="margin-top:18px" title="Retire le planning généré de la période affichée (retour à l'aperçu calculé)">Effacer</button>
     <button class="btn ghost" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
@@ -2379,10 +2380,10 @@ function svc(){
 }
 const svKey=n=>String(n||"").trim().toUpperCase();
 // MAR nécessaires au bloc / au poste le jour d : salles ÷ salles par MAR, arrondi au-dessus
-const svNeed=(k,d)=>{const nd=svc().needs[k]||{rooms:[],per:1}; return Math.ceil((+(nd.rooms||[])[d]||0)/Math.max(1,+nd.per||1))};
+const svNeed=(k,d)=>{const nd=(svCur||svc()).needs[k]||{rooms:[],per:1}; return Math.ceil((+(nd.rooms||[])[d]||0)/Math.max(1,+nd.per||1))};
 // salles de l'après-midi (si différentes du matin, ex. viscéral : 3 ou 4 salles l'après-midi)
-const svRoomsPM=(k,d)=>{const nd=svc().needs[k]||{}; const r=(nd.roomsPM||[])[d]; return r==null||r===""?+((nd.rooms||[])[d]||0):+r};
-const svNeedPM=(k,d)=>{const nd=svc().needs[k]||{per:1}; return Math.ceil(svRoomsPM(k,d)/Math.max(1,+nd.per||1))};
+const svRoomsPM=(k,d)=>{const nd=(svCur||svc()).needs[k]||{}; const r=(nd.roomsPM||[])[d]; return r==null||r===""?+((nd.rooms||[])[d]||0):+r};
+const svNeedPM=(k,d)=>{const nd=(svCur||svc()).needs[k]||{per:1}; return Math.ceil(svRoomsPM(k,d)/Math.max(1,+nd.per||1))};
 const svSectLabel=k=>(SV_SECT.find(x=>x.k===k)||{}).l||k;
 function svAbsent(name,di){
   const v=svc(), N=svKey(name);
@@ -2394,16 +2395,22 @@ function svAbsent(name,di){
 // phase 1 : chaque MAR va dans le secteur de son trimestre ; phase 2 : on complète avec les habilitations cochées
 let svQ=-1, svPhase=2;
 // les 5 MAR du roulement suivent tous le même roulement réa / bloc (bloc commun par trimestre : svc().rotBloc)
-const svIsRot=m=>{const j=rotJ(m.name); return j&&j<=5};
+// cache pendant un calcul de planning (svPlan) : réglages du service et noms des 5 MAR du roulement
+let svCur=null, svRotSet=null;
+const svIsRot=m=>{if(svRotSet) return svRotSet.has(svKey(m.name)); const j=rotJ(m.name); return j&&j<=5};
 const svQuarter=m=>svQ<0?"":svIsRot(m)?"reabloc":m.q?m.q[svQ]||"":"";
-const svBloc=m=>svQ<0?"":svIsRot(m)?(svc().rotBloc||[])[svQ]||"endo":m.qb?m.qb[svQ]||"":"";
-function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
+const svBloc=m=>svQ<0?"":svIsRot(m)?((svCur||svc()).rotBloc||[])[svQ]||"endo":m.qb?m.qb[svQ]||"":"";
+function svEligible(m,k){const nd=(svCur||svc()).needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k||rb);
   if(svPhase===1&&q&&q!=="vol") return q===k||rb;
   return k==="rea"||q===k||q==="vol"||rb||(m.sectors||[]).includes(k)}   // tout le monde peut aller en réa
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
-  const v=svc(), team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
+  svCur=svc(); svRotSet=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
+  try{ return svPlan_(from,n) } finally { svCur=null; svRotSet=null }
+}
+function svPlan_(from,n){
+  const v=svCur, team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
   const cnt={}, tot={}; team.forEach(m=>{cnt[m.name]={}; tot[m.name]=0});
   const rate=m=>Math.max(.2,(+m.rate||100)/100);
   for(let m=start, k=0; k<200; m=addDays(m,7), k++){
@@ -2430,7 +2437,8 @@ function svPlan(from,n){
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)); if(!c.length) return null;
-        c.sort((a,b)=>(!!a.last-!!b.last)||score(a)-score(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
+        const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
+        c.sort((a,b)=>(!!a.last-!!b.last)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
       const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
       // (répartition « Réa / bloc » : hors réa, le MAR va dans le bloc choisi pour le trimestre, sinon en endoscopie)
@@ -2521,6 +2529,7 @@ function trameValues(W,svWeek){
 function renderSvc(){
   const v=svc(), fromEl=document.getElementById("svFrom");
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
+  svTriFill();
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
   // tableau réduit aux trimestres ; quotité, secteurs habilités et spécificités viennent du fichier importé
@@ -2570,10 +2579,20 @@ function svGenerate(from,n){
   svPlan(from,n).forEach(wk=>{state.svGen.weeks[iso(wk.monday)]={at,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported}))}});
   save();
 }
+// trimestre : semaines dont le jeudi tombe dans le trimestre (T1 = janvier à mars…)
+function svTriWeeks(y,t){const out=[]; for(let m=mondayOf(new Date(y,3*t,1));;m=addDays(m,7)){const th=addDays(m,3); if(th.getFullYear()>y||(th.getFullYear()===y&&th.getMonth()>3*t+2)) break; if(th.getFullYear()===y&&th.getMonth()>=3*t) out.push(m)} return out}
+function svTriFill(){const sel=document.getElementById("svTri"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear();
+  sel.innerHTML=`<option value="">—</option>`+[y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join(""); sel.value=cur}
+document.getElementById("svTri").onchange=e=>{if(!e.target.value) return; const [y,t]=e.target.value.split("-").map(Number), ws=svTriWeeks(y,t), wSel=document.getElementById("svWeeks");
+  if(![...wSel.options].some(o=>+o.value===ws.length)) wSel.insertAdjacentHTML("beforeend",`<option>${ws.length}</option>`);
+  document.getElementById("svFrom").value=iso(ws[0]); wSel.value=String(ws.length); renderSvc();
+  document.getElementById("svMsg").textContent=`T${t+1} ${y} : ${ws.length} semaines, du ${fmtLong.format(ws[0])} au ${fmtLong.format(addDays(ws[ws.length-1],4))}. Cliquez « Générer le planning » pour le générer.`};
+["svFrom","svWeeks"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{if(e.isTrusted) document.getElementById("svTri").value=""}));
 document.getElementById("svGen").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value;
   const G=(state.svGen||{}).weeks||{}, already=[...Array(n)].filter((_,i)=>G[iso(addDays(from,7*i))]).length;
   if(already&&!confirm(`${already} semaine(s) de cette période ont déjà un planning généré : les remplacer ?`)) return;
-  svGenerate(from,n); renderSvc(); document.getElementById("svMsg").textContent=`Planning généré pour ${n} semaine(s) à partir du ${fmtLong.format(from)}. Il ne change plus, même si les absences changent : régénérez si besoin.`};
+  const tri=document.getElementById("svTri"), tl=tri.value?tri.options[tri.selectedIndex].text+" : ":"";
+  svGenerate(from,n); renderSvc(); document.getElementById("svMsg").textContent=`${tl}planning généré pour ${n} semaine(s) à partir du ${fmtLong.format(from)}. Il ne change plus, même si les absences changent : régénérez si besoin.`};
 document.getElementById("svGenClear").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value, G=(state.svGen||{}).weeks||{};
   const ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]); if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré sur cette période."; return}
   if(!confirm(`Effacer le planning généré de ${ks.length} semaine(s) ?`)) return; ks.forEach(k=>delete G[k]); save(); renderSvc()};
