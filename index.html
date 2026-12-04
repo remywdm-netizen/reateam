@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · optimisation : peu de changements</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · desiderata de secteur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -421,6 +421,11 @@ header{position:relative}
       <button class="btn small ghost" id="svUse5" hidden></button>
     </div>
     <div class="scroll"><div id="svTeam"></div></div>
+  </div>
+  <div class="panel">
+    <h2>Desiderata de secteur</h2>
+    <p class="note">Pour chaque MAR et chaque trimestre : 1er et 2e choix de secteur. L'optimisation du nombre de MAR par secteur les respecte en priorité (1er choix, sinon 2e choix) ; un MAR n'est mis hors de ses choix que si cela réduit nettement les manques. L'ajustement d'un nombre de MAR prend d'abord les MAR qui ont choisi ce secteur.</p>
+    <div class="scroll"><div id="svDes"></div></div>
   </div>
   <div class="panel">
     <h2>Nombre de MAR par secteur</h2>
@@ -1381,7 +1386,8 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("print-a
 // clic sur une semaine : ouverture dans le planning par MAR
 // clic sur la case d'un MAR : menu des desiderata de réa 1 de la semaine (ou ouverture de la semaine)
 const anMenu=document.getElementById("anMenu");
-const openWeek=w=>{anMenu.hidden=true; document.getElementById("viewFrom").value=w; curTab="planning"; showTab("planning",subSel.planning==="service"?"mar":subSel.planning)};
+// « Ouvrir la semaine » : la semaine dans le planning du service complet
+const openWeek=w=>{anMenu.hidden=true; document.getElementById("viewFrom").value=w; document.getElementById("svFrom").value=w; document.getElementById("svTri").value=""; curTab="planning"; showTab("planning","service")};
 let swapPending=null;   // échange de R1 en cours : {j, w}
 document.getElementById("anOut").onclick=e=>{const td=e.target.closest("[data-w]"); if(!td) return;
   if(swapPending&&td.dataset.j){
@@ -2320,7 +2326,7 @@ function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
 // 5 onglets ; Planning et Récapitulatifs ont des sous-onglets
-const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"],["mar","Réa / endo (détail par MAR)"]],
+const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"]],
   equipe:[["ind","Indisponibilités"],["desir","Desiderata réa"],["team","Équipe et répartition"],["needs","Salles et consultations"]],recap:[["prat","Par praticien"],["cons","Consultations"],["trame","Trame service (Excel)"]]};
 const subSel={planning:"service",recap:"prat",equipe:"ind"};
 function renderSubnav(t){
@@ -2432,10 +2438,11 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
   const rate=m=>Math.max(.2,(+m.rate||100)/100);
   // quotité : un MAR à temps partiel n'est pris au-delà de sa part de jours (depuis le début de l'année) qu'à défaut d'autre MAR
   const worked={}; let nDays=0;
+  const libBloc={};   // date → MAR au bloc l'après-midi (suite de leur consultation lib de la semaine précédente)
   const overQ=m=>rate(m)<1&&(worked[m.name]||0)>=rate(m)*(nDays+1)+.5?1:0;
   for(let m=start, k=0; k<200; m=addDays(m,7), k++){
     const inOut=m>=from&&m<addDays(from,7*n); if(m>=addDays(from,7*n)) break;
-    const W=buildWeek(m), wk={monday:m,days:[]}; let prev={};
+    const W=buildWeek(m), wk={monday:m,days:[]}; let prev={}; const libWeek=new Set();   // consultants lib de la semaine
     W.days.forEach((D,d)=>{
       const di=D.di, day={date:D.date,di,assign:{},cons:{},absent:[],free:[],alerts:[],imported:{}};
       SV_SECT.forEach(x=>day.assign[x.k]=[]); SV_CONS.forEach(x=>day.cons[x.k]=[]);
@@ -2445,7 +2452,9 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         // réanimation reprise du planning réa (R1, R2, extérieur réa ; le renfort extérieur n'est pas compté)
         const C=D.cell, rea=[], endo=[], cons=[];
         // (l'« Extérieur réa » du planning réa n'est pas repris : le poste est tenu par un MAR de l'équipe, nommé)
+        day.blocLib=[]; day.libImp=[];
         for(const j of [1,2,3,4,5,8]){const r=C[j].role; if(!r||r==="INDISPO") continue;
+          if(r==="BLOC") day.blocLib.push(nm(j)); if(r==="CONSX") day.libImp.push(nm(j));
           if(r==="REA"||r==="REA_CONS") rea.push(nm(j)); if(["ENDO","CONS","CONSX","BLOC"].includes(r)) endo.push(nm(j)); if(["CONS","CONSX","REA_CONS"].includes(r)) cons.push(nm(j))}
         day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x)));
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
@@ -2476,14 +2485,20 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         const q=svQuarter(mm), dest=q==="reabloc"&&svBloc(mm)?svBloc(mm):"endo";
         if(!day.assign[dest]||day.assign[dest].length>=capN(dest)) continue;
         pool=pool.filter(x=>x!==mm); day.assign[dest].push(mm.name); cnt[mm.name][dest]=(cnt[mm.name][dest]||0)+1; tot[mm.name]++}
+      day.blocLib=day.blocLib||[]; day.libImp=day.libImp||[];
+      for(const nme of libBloc[di]||[]){
+        if(absentSet.has(svKey(nme))){day.alerts.push(`Bloc après consultation lib de ${nme} non assuré (absent)`); continue}
+        const mm=pool.find(x=>x.name===nme); if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(nme); cnt[nme].endo=(cnt[nme].endo||0)+1; tot[nme]++}
+        if(!day.blocLib.includes(nme)) day.blocLib.push(nme)}
       const sc=k=>mm=>(prev[mm.name]===k?-1000:0)+((cnt[mm.name][k]||0)+1)/rate(mm)*10+(tot[mm.name]+1)/rate(mm);
       const put=(k,mm)=>{day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++};
-      const consNeed=c=>day.imported[c.k]?0:((v.cons[c.k]||[])[d]||0);
+      // consultation d'endoscopie reprise du planning réa / endo : seules celles qui manquent restent à pourvoir (par un MAR d'endoscopie)
+      const consNeed=c=>day.imported[c.k]?(c.k==="c_endo"?Math.max(0,((v.cons.c_endo||[])[d]||0)-day.cons.c_endo.length):0):((v.cons[c.k]||[])[d]||0);
       // effectif d'un secteur : MAR nécessaires au bloc (1 pour 2 salles) + MAR qui partent en consultation l'après-midi
       const isM=c=>svMorning(((v.chours||{})[c.k]||[])[d]);
       // le matin et l'après-midi, le bloc garde 1 MAR pour 2 salles : effectif = besoin + max(consultations du matin, de l'après-midi)
       // effectif = max(bloc du matin + consultations du matin, bloc de l'après-midi + consultations de l'après-midi)
-      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),svNeedPM(k,d)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0))};
+      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),svNeedPM(k,d)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0)+(k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0))};   // endoscopie : + MAR au bloc l'après-midi (suite de consultation lib)
       // 2) réa / endoscopie d'abord (compléter le planning réa / endo), puis les secteurs qui ont le moins de MAR possibles
       const order=SV_SECT.map(x=>x.k).sort((a,b)=>(["rea","endo"].includes(b)-["rea","endo"].includes(a))||pool.filter(mm=>svEligible(mm,a)).length-pool.filter(mm=>svEligible(mm,b)).length);
       // affectation : à chaque étape, le secteur le plus tendu (réa / endo d'abord) reçoit le MAR le moins polyvalent,
@@ -2501,19 +2516,34 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       }
       svPhase=2; svQ=-1;
       // 3) consultations de l'après-midi par les MAR du secteur, en gardant au bloc 1 MAR pour 2 salles
-      const inCons=new Set(), inConsM=new Set(), consCnt={}; day.consM=inConsM;
+      const inCons=new Set(day.blocLib), inConsM=new Set(), consCnt={}; day.consM=inConsM;
+      if(day.blocLib.length) day.cons.__bloc=day.blocLib.slice();   // au bloc l'après-midi (affichage : « matin » en endoscopie)
+      if(day.imported.c_endo) day.cons.c_endo.forEach(n=>inCons.add(n));
       const rt=n=>rate(team.find(x=>x.name===n)||{}), cc=n=>(cnt[n]&&cnt[n].__cons)||0;
       const pickCons=(list,k)=>list.filter(n=>!inCons.has(n)&&!inConsM.has(n)).sort((a,b)=>cc(a)/rt(a)-cc(b)/rt(b)||a.localeCompare(b))[0];
-      for(const c of SV_CONS){ if(day.imported[c.k]) continue;
-        while(day.cons[c.k].length<consNeed(c)){
+      // consultation lib d'endoscopie : celle du mardi et une du jeudi ; le consultant fait le bloc le lundi (mardi) après-midi suivant,
+      // il doit donc être présent ce jour-là ; jamais les deux consultations lib d'une même semaine
+      const libTarget=d===1?addDays(m,7):d===3?addDays(m,8):null; day.libImp.forEach(n=>libWeek.add(n));
+      const freeOn=(n,dt)=>{const mm=team.find(x=>x.name===n); const g=dt.getDay()-1; return !svAbsent(n,iso(dt))&&!(mm&&mm.days&&!mm.days[g])};
+      const isEndoMAR=mm=>svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo");
+      for(const c of SV_CONS){ const endoC=c.k==="c_endo"; if(day.imported[c.k]&&!endoC) continue;
+        const need=endoC&&day.imported[c.k]?((v.cons.c_endo||[])[d]||0):consNeed(c);   // (total attendu : reprises + manquantes)
+        while(day.cons[c.k].length<need){
           let who=null;
+          const lib=endoC&&libTarget&&(d===1||!day.libImp.length)&&!day.cons[c.k].some(n=>libWeek.has(n)&&d===3);
+          const okLib=n=>!lib||(!libWeek.has(n)&&freeOn(n,libTarget));
+          const pickC=list=>pickCons(list.filter(n=>!day.blocLib.includes(n)&&okLib(n)));
           const away=isM(c)?inConsM:inCons;   // consultants de la même demi-journée
           const nH=k=>isM(c)?svNeed(k,d):svNeedPM(k,d);   // MAR à garder au bloc sur la demi-journée de la consultation
-          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=pickCons(day.assign[c.sect]) }
+          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=endoC?pickC(day.assign[c.sect]):pickCons(day.assign[c.sect]) }
           else{ for(const k of order) if(day.assign[k].filter(n=>!away.has(n)).length>nH(k)){who=pickCons(day.assign[k]); if(who) break}
             if(!who){const mm=take("__any",x=>(tot[x.name]+1)/rate(x)); if(mm){who=mm.name; tot[mm.name]++}} }
-          if(!who){day.alerts.push(`${c.l} : non couverte (sécurité au bloc${c.sect?` en ${svSectLabel(c.sect).toLowerCase()}`:""})`); break}
+          // endoscopie : sinon un MAR d'endoscopie disponible vient faire la consultation (matin en endoscopie)
+          if(!who&&endoC){const mm=pool.filter(x=>isEndoMAR(x)&&!overQ(x)&&okLib(x.name)).sort((a,b)=>cc(a.name)/rate(a)-cc(b.name)/rate(b)||a.name.localeCompare(b.name))[0];
+            if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(mm.name); cnt[mm.name].endo=(cnt[mm.name].endo||0)+1; tot[mm.name]++; who=mm.name}}
+          if(!who){day.alerts.push(`${c.l} : non couverte (${endoC&&lib?"consultation lib : aucun MAR d'endoscopie libre pour le bloc suivant":`sécurité au bloc${c.sect?` en ${svSectLabel(c.sect).toLowerCase()}`:""}`})`); break}
           day.cons[c.k].push(who); (isM(c)?inConsM:inCons).add(who); consCnt[who]=(consCnt[who]||0)+1; if(cnt[who]) cnt[who].__cons=cc(who)+1;
+          if(lib){libWeek.add(who); const k2=iso(libTarget); (libBloc[k2]=libBloc[k2]||[]).push(who); (day.libC=day.libC||[]).push(who)}
         }}
       // manques au bloc / aux postes
       SV_SECT.forEach(x=>{const A=day.assign[x.k], am=A.filter(n=>!inConsM.has(n)).length, pm=A.filter(n=>!inCons.has(n)).length, nb=svNeed(x.k,d), np=svNeedPM(x.k,d), u=v.needs[x.k].per>1?"salles":"postes";
@@ -2560,7 +2590,7 @@ function trameValues(W,svWeek){
 function renderSvc(){
   const v=svc(), fromEl=document.getElementById("svFrom");
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
-  svTriFill(); renderCounts();
+  svTriFill(); renderCounts(); renderDes();
   {const o=document.getElementById("optTri"), ov=o.value, y0=parse(fromEl.value||state.start).getFullYear(); o.innerHTML=[y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join(""); if(ov) o.value=ov}
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
@@ -2590,7 +2620,7 @@ function renderSvc(){
       const rp=svRoomsPM(x.k,d), ra=v.needs[x.k].rooms[d]||0;
       return `<td${short?' style="background:#fde2e0"':""}><small style="color:var(--muted)">${ra}${rp!==ra?` (ap-m ${rp})`:""} ${v.needs[x.k].per>1?"salle(s)":"poste(s)"}</small><br>${a.map(n=>esc(n)+(cm.has(n)?" <small>(ap-m)</small>":am.includes(n)?"":" <small>(matin)</small>")).join(", ")||"—"}</td>`}).join("")}</tr>`).join("")+
     SV_CONS.filter(c=>wk.days.some((dd,d)=>dd.cons[c.k].length||(v.cons[c.k]||[])[d])).map(c=>`<tr><th scope="row">${c.l} </th>${wk.days.map((dd,d)=>{const need=(v.cons[c.k]||[])[d]||0, l=dd.cons[c.k], h=((v.chours||{})[c.k]||[])[d];
-      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map(esc).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
+      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map(n=>esc(n)+((dd.libC||[]).includes(n)||(dd.libImp||[]).includes(n)?" <small>(lib)</small>":"")).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
     `<tr><th scope="row">Absents</th>${wk.days.map(dd=>`<td>${dd.absent.map(x=>`${esc(x.name)} <small>(${esc(x.motif)})</small>`).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Non placés <small class="note">(ni absents ni affectés)</small></th>${wk.days.map(dd=>`<td>${dd.free.map(esc).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Alertes</th>${wk.days.map(dd=>`<td style="color:var(--crit)">${dd.alerts.map(esc).join("<br>")}</td>`).join("")}</tr>`+
@@ -2637,12 +2667,19 @@ function renderCounts(){const el=document.getElementById("svCnt"); if(!el) retur
     SV_SECT.map(x=>x.k==="rea"?`<tr><td>${x.l}</td><td colspan="4" class="note">Roulement, LC (fixe) et volants uniquement</td></tr>`:`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>`<td class="num"><input type="number" min="0" max="15" data-cnt="${x.k}" data-t="${t}" value="${C[t][x.k]||0}" style="width:52px"></td>`).join("")}</tr>`).join("")+
     `<tr><td class="note">Volants</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>(m.q||[])[t]==="vol").length}</td>`).join("")}</tr>`+
     `<tr><td class="note">Sans répartition (—)</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>svMovable(m)&&!((m.q||[])[t])).length}</td>`).join("")}</tr></tbody></table>`}
+// desiderata de secteur : m.des[t]=[1er choix, 2e choix]
+const svDes=(m,t)=>((m.des||[])[t]||[]);
+function renderDes(){const el=document.getElementById("svDes"); if(!el) return; const v=svc(), L=v.team.map((m,i)=>[m,i]).filter(([m])=>m.name&&!svIsRot(m)&&!m.onlyRea);
+  const opt=(sel)=>[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${sel===k?" selected":""}>${l}</option>`).join("");
+  el.innerHTML=`<table class="list"><thead><tr><th>MAR</th>${["T1","T2","T3","T4"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>`+
+    L.map(([m,i])=>`<tr><td><strong>${esc(m.name)}</strong></td>${[0,1,2,3].map(t=>{const d=svDes(m,t); return `<td style="white-space:nowrap"><label style="flex-direction:row;align-items:center;gap:4px;font-size:.8em">1<select data-des="${i}" data-t="${t}" data-r="0" style="font-size:.95em">${opt(d[0]||"")}</select></label><label style="flex-direction:row;align-items:center;gap:4px;font-size:.8em;margin-top:2px">2<select data-des="${i}" data-t="${t}" data-r="1" style="font-size:.95em">${opt(d[1]||"")}</select></label></td>`}).join("")}</tr>`).join("")+`</tbody></table>`}
 function svSetCount(k,t,want){
   const v=svc(), setQ=(m,val)=>{m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[t]=val}, moves=[];
   const spec=(v.needs[k]||{}).spec, inK=()=>v.team.filter(m=>svMovable(m)&&(m.q||[])[t]===k), hab=m=>!spec||(m.specs||[]).some(x=>svKey(x)===svKey(spec));   // tous les MAR peuvent travailler partout
   // augmenter : MAR habilités dans k, d'abord sans répartition, puis pris dans le secteur qui en a le plus
   while(inK().length<want){const C=svCounts(t);
-    const c=v.team.filter(m=>svMovable(m)&&hab(m)&&(m.q||[])[t]!==k&&(m.q||[])[t]!=="vol").sort((a,b)=>(!!((a.q||[])[t])-!!((b.q||[])[t]))||((C[(b.q||[])[t]]||0)-(C[(a.q||[])[t]]||0))||a.name.localeCompare(b.name))[0];
+    const dw=m=>{const d=svDes(m,t); return d[0]===k?0:d[1]===k?1:2};   // d'abord les MAR qui ont choisi ce secteur
+    const c=v.team.filter(m=>svMovable(m)&&hab(m)&&(m.q||[])[t]!==k&&(m.q||[])[t]!=="vol").sort((a,b)=>dw(a)-dw(b)||(!!((a.q||[])[t])-!!((b.q||[])[t]))||((C[(b.q||[])[t]]||0)-(C[(a.q||[])[t]]||0))||a.name.localeCompare(b.name))[0];
     if(!c) break; moves.push(`${c.name} : ${qLabel((c.q||[])[t]||"")} → ${qLabel(k)}`); setQ(c,k)}
   // diminuer : le MAR va dans un autre de ses secteurs, sinon Volant
   while(inK().length>want){const C=svCounts(t), m=inK().sort((a,b)=>((b.sectors||[]).length-(a.sectors||[]).length)||a.name.localeCompare(b.name))[0];
@@ -2674,10 +2711,14 @@ async function svOptimize(y,t){
   const def={}; SV_SECT.forEach(x=>def[x.k]=demand(x.k)-fixed(x.k));
   const pres=m=>days.filter(dd=>!dd.absent.some(a=>a.name===m.name)).length/N;
   // référence : secteur actuel du MAR, sinon son secteur habituel (fichier d'équipe) ; un changement par rapport à elle est pénalisé
-  const ref=c=>c.orig||(c.m.sectors||[]).find(k=>c.opts.includes(k))||"";
+  // desiderata de secteur : 1er choix sans pénalité, 2e choix demi-pénalité, autre secteur pleine pénalité ;
+  // sans desiderata : référence = secteur actuel, sinon habituel
+  const des=c=>svDes(c.m,t).filter(k=>k&&c.opts.includes(k));
+  const ref=c=>des(c)[0]||c.orig||(c.m.sectors||[]).find(k=>c.opts.includes(k))||"";
   const PEN=60, q=m=>(m.q||[])[t]||"";
-  const nChg=()=>cand.filter(c=>ref(c)&&q(c.m)!==ref(c)).length;
-  const costT=()=>svOptCost(from,n).cost+PEN*nChg();
+  const pen=c=>{const d=des(c), x=q(c.m); if(d.length) return x===d[0]?0:x===d[1]?PEN/2:PEN; return ref(c)&&x!==ref(c)?PEN:0};
+  const nChg=()=>cand.filter(c=>pen(c)>=PEN).length;
+  const costT=()=>svOptCost(from,n).cost+cand.reduce((a,c)=>a+pen(c),0);
   // départ : la référence ; un MAR sans référence va dans le secteur qui manque le plus de monde
   cand.forEach(c=>{if(ref(c)){setQ(c.m,ref(c)); def[ref(c)]-=pres(c.m)}});
   cand.filter(c=>!ref(c)).sort((a,b)=>pres(b.m)-pres(a.m)||a.m.name.localeCompare(b.m.name)).forEach(c=>{const k=c.opts.slice().sort((a,b)=>def[b]-def[a])[0]; if(k){setQ(c.m,k); def[k]-=pres(c.m)}});
@@ -2691,7 +2732,7 @@ async function svOptimize(y,t){
           if(steps%4===0){prog.textContent=`Recherche… ${Math.min(99,Math.round(steps/total*100))} %`; await new Promise(r=>setTimeout(r,0))}}}
       if(!improved) break}
     const after=svOptCost(from,n);
-    return {y,t,before,after,cnt0,cnt1:svCounts(t),changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||"",real:!!ref(c)&&((c.m.q||[])[t]||"")!==ref(c),habit:(c.m.sectors||[]).find(k=>c.opts.includes(k))||""})).filter(c=>c.from!==c.to)};
+    return {y,t,before,after,cnt0,cnt1:svCounts(t),changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||"",real:pen(c)>=PEN,habit:(c.m.sectors||[]).find(k=>c.opts.includes(k))||"",des:des(c)})).filter(c=>c.from!==c.to)};
   }finally{ cand.forEach(c=>{if(c.origArr) c.m.q=c.origArr; else delete c.m.q}) }   // rien n'est modifié avant « Appliquer »
 }
 const qLabel=q=>q==="vol"?"Volant":q==="reabloc"?"Réa / bloc":q?svSectLabel(q):"—";
@@ -2703,10 +2744,12 @@ document.getElementById("optRun").onclick=async e=>{const [y,t]=document.getElem
       <tr><td>Alertes (secteurs ou consultations non couverts)</td><td class="num">${B.alerts}</td><td class="num"><strong>${A.alerts}</strong></td></tr>
       <tr><td>Jours des MAR « En dernier »</td><td class="num">${B.last}</td><td class="num"><strong>${A.last}</strong></td></tr>
       ${sect.map(x=>{const c0=r.cnt0[x.k]||0, c1=r.cnt1[x.k]||0; return `<tr><td><strong>${x.l}</strong> : MAR répartis <small class="note">(MAR par jour en moyenne)</small></td><td class="num">${c0} <small class="note">(${B.per[x.k]||0})</small></td><td class="num"><strong${c1!==c0?' style="color:var(--accent)"':""}>${c1}</strong> <small class="note">(${A.per[x.k]||0})</small></td></tr>`}).join("")}</tbody></table>`+
-      (r.changes.length?`<p class="note" style="margin-top:10px">${r.changes.filter(c=>c.real).length} changement(s) de secteur (en rouge) ; les autres MAR sont seulement placés dans leur secteur habituel.</p><table class="list" style="width:auto"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th><th>Secteur habituel</th></tr></thead><tbody>${r.changes.map(c=>`<tr${c.real?' style="background:#fde2e0"':""}><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td><td class="note">${c.habit?svSectLabel(c.habit):"—"}</td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer ces nombres de MAR</button>`
+      (r.changes.length?`<p class="note" style="margin-top:10px">${r.changes.filter(c=>c.real).length} MAR hors de leurs desiderata ou de leur secteur habituel (en rouge).</p><table class="list" style="width:auto"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th><th>Secteur habituel</th><th>Desiderata</th></tr></thead><tbody>${r.changes.map(c=>`<tr${c.real?' style="background:#fde2e0"':""}><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td><td class="note">${c.habit?svSectLabel(c.habit):"—"}</td><td class="note">${c.des.length?c.des.map((k,i)=>`${i+1}. ${svSectLabel(k)}${c.to===k?" ✓":""}`).join(" · "):"—"}</td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer ces nombres de MAR</button>`
         :`<p class="note">La répartition actuelle est déjà la meilleure trouvée pour ce trimestre.</p>`);
   }catch(err){prog.textContent="Erreur pendant l'optimisation."}
   e.target.disabled=false};
+document.getElementById("svDes").addEventListener("change",e=>{const i=e.target.dataset.des; if(i==null) return; e.stopPropagation(); const m=svc().team[+i]; if(!m) return;
+  const t=+e.target.dataset.t, r=+e.target.dataset.r; m.des=[0,1,2,3].map(x=>((m.des||[])[x]||["",""]).slice()); m.des[t][r]=e.target.value; save()},true);
 document.getElementById("svCnt").addEventListener("change",e=>{const k=e.target.dataset.cnt; if(!k) return; e.stopPropagation(); const t=+e.target.dataset.t, want=Math.max(0,Math.round(+e.target.value||0));
   const r=svSetCount(k,t,want); save(); setTimeout(renderSvc,0);   // rendu différé (évite de remplacer le champ pendant sa sortie)
   if(!r.moves.length&&r.got===want) return;
