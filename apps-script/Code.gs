@@ -11,6 +11,7 @@
  *
  * Les données sont rangées dans ce tableur :
  *  - feuille « Données » : sauvegarde complète du planning (lue et écrite par la page) ;
+ *  - feuille « Patients libéraux » : décompte par trimestre et par praticien (vus, opérés, donnés, reçus, à donner) ;
  *  - feuille « Indisponibilités » : liste lisible des absences (mise à jour à chaque enregistrement) ;
  *  - feuille « Planning réa » : REA 1 / REA 2 semaine par semaine (calculé par la page, mis à jour à chaque enregistrement) ;
  *  - feuille « Planning hebdo » : une ligne par jour, une colonne par MAR (matin / après-midi), mise à jour de même ;
@@ -43,6 +44,7 @@ function doPost(e) {
     write_(req.state, version, savedAt);
     if (Array.isArray(req.rea) && req.rea.length) writeTable_("Planning réa", req.rea);
     if (Array.isArray(req.hebdo) && req.hebdo.length) writeTable_("Planning hebdo", req.hebdo);
+    if (Array.isArray(req.lib) && req.lib.length) writeTable_("Patients libéraux", req.lib);
     result = { ok: true, version: version, savedAt: savedAt }; saved = true;
   } finally { lock.releaseLock(); }
   // onglets hebdomadaires (après la sauvegarde, sans bloquer les autres postes)
