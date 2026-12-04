@@ -194,6 +194,14 @@ header{position:relative}
   .panel.collapsed>.row:first-child>:not(h2){display:none!important}
   .panel.collapsed{padding-bottom:10px}
   @media print{.panel.collapsed>:not(:first-child){display:revert!important}}
+  /* vue trimestrielle du service */
+  .tri{border-collapse:collapse;font-size:.66rem}
+  .tri th,.tri td{border:1px solid var(--line);padding:1px;min-width:20px;height:20px;text-align:center}
+  .tri tbody th{text-align:left;padding:1px 6px;white-space:nowrap;font-size:.74rem;position:sticky;left:0;background:var(--card,#fff);z-index:1}
+  .tri td.wk{border-left:2px solid var(--muted)}
+  .tri td.ab{background:#c9cfd2;color:#fff}
+  .tri .s-rea{background:#f4c7c2}.tri .s-endo{background:#d8ecd9}.tri .s-visc{background:#dbe6f7}.tri .s-ortho{background:#f7e6c8}
+  .tri .s-orl{background:#e8dcf3}.tri .s-radio{background:#f3dbe8}.tri .s-mater{background:#d6f0ee}.tri .s-pedia{background:#fff2b8}
   table.annual td.r1abs{outline:2px solid var(--crit);outline-offset:-2px}
 </style>
 </head>
@@ -210,12 +218,12 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · site réorganisé</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · détails réanimation</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
-    <button role="tab" data-tab="rea" aria-selected="false">Réa</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
     <button role="tab" data-tab="params" aria-selected="false">Paramètres</button>
+    <button role="tab" data-tab="rea" aria-selected="false">Détails réanimation</button>
   </nav>
 </header>
 
@@ -311,6 +319,15 @@ header{position:relative}
 <!-- (indisponibilités : onglet Équipe et absences) -->
 
 <!-- SERVICE : planning de tout le service -->
+<section id="tab-tri" hidden>
+  <div class="toolbar">
+    <label>Trimestre<select id="triSel"></select></label>
+    <button class="btn ghost" id="triPrint" style="margin-top:18px">Imprimer</button>
+  </div>
+  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; case grise = absent (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
+  <div class="legend" id="triLegend"></div>
+  <div class="scroll"><div id="triOut"></div></div>
+</section>
 <section id="tab-secteur" hidden>
   <div class="toolbar">
     <label>Secteur<select id="secK"></select></label>
@@ -2348,8 +2365,8 @@ function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
 // onglets à sous-onglets : Planning, Réa, Équipe et absences
-// 4 onglets : Planning (service), Réa (roulement réa / endo), Équipe et absences (toute la saisie), Paramètres
-const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"],["trame","Trame (Excel)"]],
+// 4 onglets : Planning (service), Équipe et absences (toute la saisie), Paramètres, Détails réanimation (roulement réa / endo)
+const SUBTABS={planning:[["service","Service complet"],["tri","Trimestre"],["secteur","Par secteur"],["trame","Trame (Excel)"]],
   rea:[["annee","Vue annuelle"],["prat","Par praticien"],["cons","Consultations"]],
   equipe:[["ind","Indisponibilités"],["team","Équipe"],["needs","Salles et consultations"],["rep","Répartition"],["desir","Desiderata réa"]]};
 const subSel={planning:"service",rea:"annee",equipe:"ind"};
@@ -2371,6 +2388,7 @@ function showTab(t,sub){
   if(sec==="service"||sec==="team"||sec==="needs"||sec==="rep") renderSvc();
   if(sec==="ind") renderIndispo();
   if(sec==="secteur") renderSector();
+  if(sec==="tri") renderTri();
   if(sec==="desir"){fillSelects(); renderDesirs()}
   if(sec==="params") renderParams();
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
@@ -2841,6 +2859,34 @@ document.getElementById("svCnt").addEventListener("change",e=>{const k=e.target.
 document.getElementById("optRes").addEventListener("click",e=>{if(e.target.id!=="optApply"||!optProp) return; const v=svc(), r=optProp;
   r.changes.forEach(c=>{const m=v.team.find(x=>x.name===c.name); if(!m) return; m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[r.t]=c.to});
   save(); renderSvc(); document.getElementById("optRes").innerHTML=`<p class="note" style="color:var(--accent);font-weight:700">Nombres de MAR du T${r.t+1} ${r.y} appliqués (${r.changes.length} MAR déplacés). Pensez à régénérer le planning de ce trimestre s'il était déjà généré.</p>`; optProp=null});
+// Vue trimestrielle du service entier
+const TRI_L={rea:"R",endo:"E",visc:"V",ortho:"O",orl:"L",radio:"C",mater:"M",pedia:"P"};
+function renderTri(){
+  const sel=document.getElementById("triSel"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear();
+  sel.innerHTML=[y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
+  if(cur) sel.value=cur; else{const d=new Date(), y=d.getFullYear()<y0?y0:d.getFullYear(); sel.value=`${y}-${Math.floor(d.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=0}
+  const [y,t]=sel.value.split("-").map(Number), ws=svTriWeeks(y,t), out=document.getElementById("triOut"), v=svc();
+  document.getElementById("triLegend").innerHTML=SV_SECT.map(x=>`<span class="s-${x.k}" style="padding:2px 8px;border-radius:4px">${TRI_L[x.k]} ${x.l}</span>`).join("")+`<span style="background:#c9cfd2;color:#fff;padding:2px 8px;border-radius:4px">absent</span>`;
+  if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe (Équipe et absences › Équipe).</p>`; return}
+  if(!svRepDone(t)){out.innerHTML=`<p class="empty">Répartition de secteur du T${t+1} non faite : planning non calculé (Équipe et absences › Répartition).</p>`; return}
+  const weeks=svWeeks(ws[0],ws.length), days=weeks.flatMap(w=>w.days.map((d,i)=>({d,i,first:i===0,mon:w.monday})));
+  const names=[...[1,2,3,4,5].map(nm),...v.team.map(m=>m.name).filter(n=>n&&![1,2,3,4,5].some(j=>svKey(nm(j))===svKey(n))).sort((a,b)=>a.localeCompare(b))];
+  const fd=new Intl.DateTimeFormat("fr-FR",{day:"numeric"});
+  let h=`<table class="tri"><thead><tr><th></th>${weeks.map(w=>`<th colspan="${w.days.length}" class="wk" style="cursor:pointer" data-trw="${iso(w.monday)}">S${isoWeek(w.monday)}</th>`).join("")}</tr>`+
+    `<tr><th>MAR</th>${days.map(x=>`<th${x.first?' class="wk"':""} title="${fmtLong.format(x.d.date)}">${"LMMJV"[x.i]}<br>${fd.format(x.d.date)}</th>`).join("")}</tr></thead><tbody>`;
+  for(const n of names){
+    h+=`<tr><th scope="row">${esc(n)}</th>`+days.map(x=>{const d=x.d, cls=x.first?"wk":"";
+      if(d.noRep) return `<td class="${cls}"></td>`;
+      const ab=d.absent.find(a=>svKey(a.name)===svKey(n)); if(ab) return `<td class="ab ${cls}" title="${esc(n)} : ${esc(ab.motif)}">·</td>`;
+      const k=Object.keys(d.assign).find(k=>d.assign[k].includes(n)), cons=SV_CONS.find(c=>(d.cons[c.k]||[]).includes(n));
+      if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
+      return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
+  h+=`<tr><th scope="row" style="color:var(--crit)">Alertes</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="color:var(--crit);font-weight:700" title="${esc(x.d.alerts.join(" ; "))}">${x.d.alerts.length||""}</td>`).join("")}</tr></tbody></table>`;
+  out.innerHTML=h;
+}
+document.getElementById("triSel").onchange=renderTri;
+document.getElementById("triPrint").onclick=()=>window.print();
+document.getElementById("triOut").onclick=e=>{const w=e.target.closest("[data-trw]"); if(w) openWeek(w.dataset.trw)};
 // Planning par secteur (à partir du calcul du service complet)
 function renderSector(){
   const sel=document.getElementById("secK"), k0=sel.value; sel.innerHTML=SV_SECT.map(x=>`<option value="${x.k}">${x.l}</option>`).join(""); sel.value=k0||"rea";

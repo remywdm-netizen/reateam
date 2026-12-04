@@ -34,7 +34,7 @@ Ce code évite un accès fortuit, mais ce n'est pas une vraie sécurité. Le sit
 
 ## Onglets
 
-Le site a 4 onglets : **Planning** (service complet, par secteur, trame Excel), **Réa** (vue annuelle des R1 / R2, récapitulatif par praticien, consultations du roulement), **Équipe et absences** (indisponibilités, équipe, salles et consultations, répartition — nombres de MAR, besoin en ETP, optimisation, desiderata de secteur —, desiderata réa) et **Paramètres**.
+Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de tout le service sur un trimestre, une ligne par MAR, une colonne par jour —, par secteur, trame Excel), **Équipe et absences** (indisponibilités, équipe, salles et consultations, répartition — nombres de MAR, besoin en ETP, optimisation, desiderata de secteur —, desiderata réa), **Paramètres** et, en dernier, **Détails réanimation** (vue annuelle des R1 / R2, récapitulatif par praticien, consultations du roulement).
 
 **Blocs repliables** : un clic sur le titre d'un bloc le réduit (▸) ou le déplie (▾) ; les boutons « Tout réduire » / « Tout déplier » en haut de chaque page agissent sur toute la page. Les blocs réduits sont retenus dans ce navigateur ; à l'impression, tout est déplié.
 
