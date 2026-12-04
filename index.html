@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · équipe unique</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · planning par secteur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -304,6 +304,16 @@ header{position:relative}
 <!-- (indisponibilités : onglet Équipe et absences) -->
 
 <!-- SERVICE : planning de tout le service -->
+<section id="tab-secteur" hidden>
+  <div class="toolbar">
+    <label>Secteur<select id="secK"></select></label>
+    <label>Semaine du<input type="date" id="secFrom"></label>
+    <label>Nombre de semaines<select id="secWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option></select></label>
+    <button class="btn ghost" id="secPrint" style="margin-top:18px">Imprimer</button>
+  </div>
+  <p class="note" style="margin:-6px 0 12px">Planning d'un secteur, jour par jour : MAR au bloc ou au poste, consultations du secteur (matin ou après-midi) et alertes. Même calcul que le planning du service complet.</p>
+  <div id="secOut"></div>
+</section>
 <section id="tab-service" hidden>
   <div class="toolbar">
     <label>Semaine du<input type="date" id="svFrom"></label>
@@ -2290,15 +2300,15 @@ document.getElementById("impFile").onchange=e=>{const f=e.target.files[0]; if(!f
   r.readAsText(f); e.target.value="";};
 document.getElementById("resetBtn").onclick=()=>{ if(!confirm((cloudUrl()?"Attention : le stockage en ligne est actif, la réinitialisation sera partagée avec tous les postes.\n\n":"")+"Supprimer toutes les indisponibilités, tous les remplacements et tous les échanges de réa, et remettre les paramètres par défaut ?")) return;
   try{localStorage.removeItem(STORE)}catch(e){} state=null; load(); load2();};
-function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning();}
+function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
 
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
 // 5 onglets ; Planning et Récapitulatifs ont des sous-onglets
-const SUBTABS={planning:[["mar","Réa / endo par MAR"],["poste","Réa / endo par poste"],["service","Service complet"]],
+const SUBTABS={planning:[["service","Service complet"],["secteur","Par secteur"],["mar","Réa / endo (détail par MAR)"]],
   equipe:[["ind","Indisponibilités"],["desir","Desiderata réa"],["team","Équipe et répartition"],["needs","Salles et consultations"]],recap:[["prat","Par praticien"],["cons","Consultations"],["trame","Trame service (Excel)"]]};
-const subSel={planning:"mar",recap:"prat",equipe:"ind"};
+const subSel={planning:"service",recap:"prat",equipe:"ind"};
 function renderSubnav(t){
   const list=SUBTABS[t]||[];
   document.getElementById("subnav").innerHTML=list.map(([k,l])=>`<button role="tab" data-sub="${k}" aria-selected="${subSel[t]===k}">${l}</button>`).join("");
@@ -2308,13 +2318,14 @@ function showTab(t,sub){
   if(sub) subSel[t]=sub;
   document.querySelectorAll("header nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
   const list=renderSubnav(t);
-  const s2=list.length?subSel[t]:null, sec=t==="planning"?(s2==="service"?"service":"planning"):(t==="recap"||t==="equipe")?s2:t;
+  const s2=list.length?subSel[t]:null, sec=t==="planning"?(s2==="service"||s2==="secteur"?s2:"planning"):(t==="recap"||t==="equipe")?s2:t;
   if(sec==="prat") renderPrat();
   if(sec==="annee") renderAnnual();
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
   if(sec==="service"||sec==="team"||sec==="needs") renderSvc();
   if(sec==="ind") renderIndispo();
+  if(sec==="secteur") renderSector();
   if(sec==="desir"){fillSelects(); renderDesirs()}
   if(sec==="params") renderParams();
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
@@ -2517,6 +2528,23 @@ function renderSvc(){
   const nA=weeks.reduce((a,wk)=>a+wk.days.reduce((b,dd)=>b+dd.alerts.length,0),0);
   document.getElementById("svMsg").textContent=nA?`${nA} alerte(s) sur la période (secteurs ou consultations non couverts).`:"Tous les secteurs et consultations sont couverts sur la période.";
 }
+// Planning par secteur (à partir du calcul du service complet)
+function renderSector(){
+  const sel=document.getElementById("secK"), k0=sel.value; sel.innerHTML=SV_SECT.map(x=>`<option value="${x.k}">${x.l}</option>`).join(""); sel.value=k0||"rea";
+  const fe=document.getElementById("secFrom"); if(!fe.value) fe.value=document.getElementById("svFrom").value||iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
+  const k=sel.value, X=SV_SECT.find(x=>x.k===k), from=mondayOf(parse(fe.value)), n=+document.getElementById("secWeeks").value, v=svc();
+  const cons=SV_CONS.filter(c=>c.sect===k), out=document.getElementById("secOut");
+  if(!v.team.length){out.innerHTML=`<p class="empty">Aucune équipe : renseignez-la dans Équipe et absences › Équipe et répartition.</p>`; return}
+  const lab=X.l.toLowerCase().slice(0,5);
+  out.innerHTML=svPlan(from,n).map(wk=>`<div class="panel"><h3 style="margin:0 0 8px">${esc(X.l)} · semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><div class="scroll"><table class="list"><thead><tr><th>Jour</th><th>${(v.needs[k]||{}).per>1?"Salles":"Postes"}</th><th>MAR</th>${cons.length?"<th>Consultations</th>":""}<th>Alertes</th></tr></thead><tbody>`+
+    wk.days.map((d,i)=>{const need=svNeed(k,i), rooms=((v.needs[k]||{}).rooms||[])[i]||0, a=d.assign[k]||[];
+      const al=d.alerts.filter(t=>t.toLowerCase().includes(lab)||cons.some(c=>t.startsWith(c.l)));
+      const cs=cons.map(c=>(d.cons[c.k]||[]).length?`${esc(c.l)} : ${(d.cons[c.k]||[]).map(x=>esc(x)+` <small>(${d.consM&&d.consM.has(x)?"matin":"ap-m"})</small>`).join(", ")}`:"").filter(Boolean).join("<br>");
+      return `<tr${a.length<need?' style="background:var(--crit-bg,#fde4e1)"':""}><td style="white-space:nowrap"><strong>${DAYS[i]}</strong> ${fmt.format(d.date)}</td><td class="num">${rooms}</td><td>${a.length?a.map(x=>`<strong>${esc(x)}</strong>`).join(", "):"—"}${d.imported[k]?' <small class="note">(planning réa / endo)</small>':""}</td>${cons.length?`<td>${cs||"—"}</td>`:""}<td style="color:var(--crit)">${al.map(esc).join("<br>")}</td></tr>`}).join("")+
+    `</tbody></table></div></div>`).join("");
+}
+["secK","secFrom","secWeeks"].forEach(id=>document.getElementById(id).addEventListener("change",renderSector));
+document.getElementById("secPrint").onclick=()=>window.print();
 // édition de l'équipe et des besoins
 document.querySelector("main").addEventListener("change",e=>{
   const t=e.target, v=svc();
