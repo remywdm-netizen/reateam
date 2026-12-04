@@ -202,10 +202,11 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · équipe par trimestre</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réorganisation</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
+    <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
     <button role="tab" data-tab="recap" aria-selected="false">Récapitulatifs</button>
     <button role="tab" data-tab="params" aria-selected="false">Paramètres</button>
   </nav>
@@ -300,9 +301,8 @@ header{position:relative}
 </section>
 
 <!-- INDISPONIBILITÉS -->
-<!-- (onglet Indisponibilités retiré : tout est dans Planning › Service complet) -->
+<!-- (indisponibilités : onglet Équipe et absences) -->
 
-<!-- PARAMÈTRES -->
 <!-- SERVICE : planning de tout le service -->
 <section id="tab-service" hidden>
   <div class="toolbar">
@@ -310,27 +310,22 @@ header{position:relative}
     <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option></select></label>
     <button class="btn" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités et paramétrage (équipe, salles, consultations) en bas de page.</p>
+  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2, extérieur réa ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités, équipe, salles et consultations : onglet « Équipe et absences ».</p>
   <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
   <div id="svOut"></div>
-  <details class="panel" id="svTeamBox">
-    <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
-    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. La quotité, les secteurs où le MAR peut remplacer et ses spécificités (ex. « Pédia ») viennent du fichier importé (survol du nom pour les voir). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn small" id="svAdd">Ajouter un MAR</button>
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
-      <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
-    </div>
-    <div class="scroll"><div id="svTeam"></div></div>
-  </details>
-  <details class="panel">
-    <summary style="cursor:pointer;font-weight:700">Salles et consultations par jour</summary>
-    <div class="scroll"><div id="svNeeds"></div></div>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
-    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
-  </details>
+
+
+
+
+
+
+
+</section>
+
+<!-- ÉQUIPE ET ABSENCES : saisie (indisponibilités, desiderata, équipe, salles) -->
+<section id="tab-ind" hidden>
   <div class="panel">
-    <h2>Indisponibilités</h2>
+    <h2>Ajouter une indisponibilité</h2>
     <p class="note">Une seule liste pour tout le service. Les absences des 5 MAR du roulement (et de l'extérieur / AFR) sont aussi prises en compte par le planning réa / endoscopie. Import d'un fichier CSV ou Excel : <code>MAR;Du;Au;Motif;Commentaire</code> (dates AAAA-MM-JJ ou JJ/MM/AAAA, ou dates Excel).</p>
     <div class="row">
       <label>MAR<select id="iWho"></select></label>
@@ -357,24 +352,6 @@ header{position:relative}
     <p class="note" id="iImpMsg" role="status"></p>
     <div class="scroll"><div id="iList"></div></div>
   </div>
-  <details class="panel">
-    <summary style="cursor:pointer;font-weight:700">Desiderata de réa 1 et réa 2</summary>
-    <div class="row">
-      <label>MAR<select id="dWho"></select></label>
-      <label>Semaine du<input type="date" id="dFrom"></label>
-      <label>Jusqu'à la semaine du<input type="date" id="dTo" title="facultatif : une ligne par semaine"></label>
-      <label>Souhait<select id="dType"><option value="want">Être REA 1</option><option value="avoid">Ne pas être REA 1</option><option value="want2">Être REA 2</option><option value="avoid2">Ne pas être REA 2</option></select></label>
-      <label>Commentaire<input type="text" id="dNote" placeholder="facultatif"></label>
-      <button class="btn" id="dAdd">Ajouter</button>
-    </div>
-    <p class="note">Semaines où un MAR souhaite être, ou ne pas être, en REA 1 ou en REA 2. <strong>Le planning réa est figé</strong> : un desiderata est seulement indiqué comme respecté ou non (ici, dans le planning et dans la Vue annuelle) ; il ne déclenche aucun échange. Pour le satisfaire, faites un échange manuel dans la Vue annuelle (clic sur la case d'un MAR).</p>
-    <p class="note" id="dMsg" role="status"></p>
-    <div class="scroll"><div id="dList"></div></div>
-    <!-- le planning de réa 1 n'est plus généré : optimisation retirée (éléments conservés masqués pour le code) -->
-    <div class="row" hidden><button class="btn ghost" id="optBtn" hidden></button><span id="optMsg"></span></div>
-    <div id="optOut" hidden></div>
-    <p class="note">Le planning de réa 1 est figé : il n'est plus généré ni optimisé. Pour le modifier, utilisez les échanges manuels de la Vue annuelle (clic sur la case d'un MAR).</p>
-  </details>
   <div hidden><details class="panel">
     <summary style="cursor:pointer;font-weight:700">Proposer les jours off et de récupération des temps partiels</summary>
     <div class="row">
@@ -399,7 +376,49 @@ header{position:relative}
     <p class="note">Jours ouvrés (lundi au vendredi) saisis par motif. Le quota de temps partiel est calculé au prorata des jours ouvrés de l'année : 10 % pour 0,9 (soit 2 jours en cycle A et 3 en cycle B), 20 % pour 0,8 (soit 5 jours par cycle). Les jours fériés ne sont pas déduits.</p>
   </details></div>
 </section>
+<section id="tab-desir" hidden>
+  <div class="panel">
+    <h2>Desiderata de réa 1 et réa 2</h2>
+    <div class="row">
+      <label>MAR<select id="dWho"></select></label>
+      <label>Semaine du<input type="date" id="dFrom"></label>
+      <label>Jusqu'à la semaine du<input type="date" id="dTo" title="facultatif : une ligne par semaine"></label>
+      <label>Souhait<select id="dType"><option value="want">Être REA 1</option><option value="avoid">Ne pas être REA 1</option><option value="want2">Être REA 2</option><option value="avoid2">Ne pas être REA 2</option></select></label>
+      <label>Commentaire<input type="text" id="dNote" placeholder="facultatif"></label>
+      <button class="btn" id="dAdd">Ajouter</button>
+    </div>
+    <p class="note">Semaines où un MAR souhaite être, ou ne pas être, en REA 1 ou en REA 2. <strong>Le planning réa est figé</strong> : un desiderata est seulement indiqué comme respecté ou non (ici, dans le planning et dans la Vue annuelle) ; il ne déclenche aucun échange. Pour le satisfaire, faites un échange manuel dans la Vue annuelle (clic sur la case d'un MAR).</p>
+    <p class="note" id="dMsg" role="status"></p>
+    <div class="scroll"><div id="dList"></div></div>
+    <!-- le planning de réa 1 n'est plus généré : optimisation retirée (éléments conservés masqués pour le code) -->
+    <div class="row" hidden><button class="btn ghost" id="optBtn" hidden></button><span id="optMsg"></span></div>
+    <div id="optOut" hidden></div>
+    <p class="note">Le planning de réa 1 est figé : il n'est plus généré ni optimisé. Pour le modifier, utilisez les échanges manuels de la Vue annuelle (clic sur la case d'un MAR).</p>
+  </div>
+</section>
+<section id="tab-team" hidden>
+  <div class="panel" id="svTeamBox">
+    <h2>Équipe du service et répartition par trimestre</h2>
+    <p class="note"><strong>Répartition par trimestre</strong> (T1 à T4) : le secteur du MAR pendant le trimestre, ou « Volant » (tout secteur). Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les volants et les MAR habilités. La quotité, les secteurs où le MAR peut remplacer et ses spécificités (ex. « Pédia ») viennent du fichier importé (survol du nom pour les voir). Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code>.</p>
+    <p class="note" id="svTeamMsg" role="status" style="color:var(--accent);font-weight:700"></p>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn small" id="svAdd">Ajouter un MAR</button>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+      <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
+    </div>
+    <div class="scroll"><div id="svTeam"></div></div>
+  </div>
+</section>
+<section id="tab-needs" hidden>
+  <div class="panel">
+    <h2>Salles et consultations par jour</h2>
+    <div class="scroll"><div id="svNeeds"></div></div>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2, extérieur réa), prioritaire</label>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
+  </div>
+</section>
 
+<!-- PARAMÈTRES -->
 <section id="tab-params" hidden>
   <div class="panel">
     <h2>Début du cycle</h2>
@@ -1979,7 +1998,7 @@ document.getElementById("weeks").onclick=e=>{
     const rec=state.indispos.find(i=>+i.who===j&&i.from===di&&i.to===di&&i.motif==="Récupération"), other=indispoOn(j,di);
     if(rec){ if(!confirm(`Retirer la récupération de ${nm(j)} le ${day} ?`)) return;
       state.indispos=state.indispos.filter(i=>i!==rec); save(); msg.textContent=`Récupération de ${nm(j)} le ${day} retirée.`}
-    else if(other){msg.textContent=`${nm(j)} est déjà indisponible le ${day} (${other.motif}). Modifiez-la dans Planning › Service complet.`;return}
+    else if(other){msg.textContent=`${nm(j)} est déjà indisponible le ${day} (${other.motif}). Modifiez-la dans Équipe et absences › Indisponibilités.`;return}
     else{ if(firstReaHits(j,di,di).length){msg.textContent=addIndispo(j,di,di,"Récupération","").msg;return}
       if(!confirm(`Ajouter une récupération pour ${nm(j)} le ${day} ?`)) return;
       const r=addIndispo(j,di,di,"Récupération",""); msg.textContent=r.msg; if(!r.ok) return}
@@ -2200,7 +2219,7 @@ function renderRules(){
       `Congé, garde ou maladie en 1re semaine de réa : le planning propose d'abord d'échanger la semaine 1 de l'absent avec la semaine 2 du MAR suivant (inversion du relais, sans déséquilibre). Sinon, un MAR en endoscopie fait la seule semaine 1 de l'absent (qui garde sa semaine 2), ou les 2 semaines si l'absence continue. Un rééquilibrage est ensuite proposé dans l'année.`,
       `Équilibre vérifié sur l'année (semaines ISO) en décomptant uniquement les 1res semaines de réa et les consultations lib de chaque MAR, indépendamment du temps de travail (sauf pour un MAR coché « au prorata » dans Paramètres, dont la part de 1res semaines de réa suit son temps de travail). Après un échange, le rééquilibrage rend une 1re semaine de réa dans l'année. On évite qu'un MAR enchaîne 3 semaines de réa ou plus.`,
       `Consultation lib impossible : un MAR du roulement en endoscopie ce jour-là et libre pour le bloc suivant est proposé. À défaut, deux possibilités (MAR en 2e semaine de réa ou AFR) sont simulées, et celle qui a le moins de conséquences est recommandée. Les autres consultations sont à confier à un extérieur.`,
-      `Desiderata de réa 1 (Planning › Service complet, ou clic sur la case du MAR dans la vue annuelle) : semaines où un MAR souhaite être, ou ne pas être, en 1re semaine de réa. S'il le faut, un échange est proposé (inversion du relais de préférence, sinon échange des 2 semaines de réa puis rééquilibrage) et appliqué par « Régénérer », sauf s'il fait enchaîner 3 semaines de réa. Un desiderata ne passe jamais avant une absence, et les autres échanges le respectent.`,
+      `Desiderata de réa 1 (Équipe et absences › Desiderata réa, ou clic sur la case du MAR dans la vue annuelle) : semaines où un MAR souhaite être, ou ne pas être, en 1re semaine de réa. S'il le faut, un échange est proposé (inversion du relais de préférence, sinon échange des 2 semaines de réa puis rééquilibrage) et appliqué par « Régénérer », sauf s'il fait enchaîner 3 semaines de réa. Un desiderata ne passe jamais avant une absence, et les autres échanges le respectent.`,
       `Au plus ${R1_MAX} semaines de R1 (1re semaine de réa) par MAR sur 10 semaines consécutives. Les échanges proposés (absences, desiderata, rééquilibrages) la respectent ; s'il n'y a pas d'autre solution, l'échange est proposé avec un avertissement mais n'est pas appliqué par « Régénérer ». Un dépassement est signalé en alerte critique.`,
       `Le planning de réa 1 est figé : il n'est plus généré ni optimisé, et « Régénérer le planning » ne modifie plus les R1 (seulement les consultations, blocs et appoints). Les changements se font à la main dans la Vue annuelle : « Échanger ce R1 avec une autre semaine », « Mettre en R1 (manuel) », « Mettre en R2 (manuel) ». Les règles (absence en R1, semaines d'affilée, maximum de R1, plafonds) restent contrôlées et signalées en alerte.`,
       `R1 imposé manuellement : clic sur la case d'un MAR dans la vue annuelle, « Mettre en R1 (manuel) » (impossible si le MAR est absent cette semaine). Le planning passe en positionnement libre ; les autres semaines ne changent que si une règle l'exige (absence en R1, 3 semaines de réa d'affilée, plus de ${R1_MAX} R1 sur 10 semaines). Un R1 imposé n'est jamais modifié par les échanges ni par l'optimisation, qui le garde en priorité. Il est marqué d'un astérisque (R1*).`,
@@ -2229,7 +2248,7 @@ function renderParams(){
     const list=[nm(j),...team.filter(n=>svKey(n)!==svKey(nm(j))&&!others.includes(svKey(n)))];
     return `<select data-rot="${j}">${list.map(n=>`<option${svKey(n)===svKey(nm(j))?" selected":""}>${esc(n)}</option>`).join("")}</select>`};
   document.getElementById("pNames").innerHTML=[1,2,3,4,5,6,7,8].map(j=>`<label>${j<=5?`MAR du roulement ${j}`:j===6?"Extérieur réa":j===7?"Extérieur renfort":"MAR d'appoint (endoscopie, sur proposition)"} <span class="chip">${QUOT[j]}</span>${j<=5?sel(j):`<input data-name="${j}" value="${esc(nm(j))}">`}</label>`).join("")+
-    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : choisissez-le dans l'équipe du service (Planning › Service complet). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
+    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : choisissez-le dans l'équipe du service (Équipe et absences › Équipe et répartition). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
 }
 document.getElementById("pStart").onchange=e=>{
   if(!e.target.value) return; const mon=mondayOf(parse(e.target.value)); state.start=iso(mon); e.target.value=state.start;
@@ -2268,8 +2287,9 @@ function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
 let planView="mar";
 // 5 onglets ; Planning et Récapitulatifs ont des sous-onglets
-const SUBTABS={planning:[["mar","Par MAR"],["poste","Par poste"],["service","Service complet"]],recap:[["prat","Par praticien"],["cons","Consultations"],["trame","Trame service (Excel)"]]};
-const subSel={planning:"mar",recap:"prat"};
+const SUBTABS={planning:[["mar","Réa / endo par MAR"],["poste","Réa / endo par poste"],["service","Service complet"]],
+  equipe:[["ind","Indisponibilités"],["desir","Desiderata réa"],["team","Équipe et répartition"],["needs","Salles et consultations"]],recap:[["prat","Par praticien"],["cons","Consultations"],["trame","Trame service (Excel)"]]};
+const subSel={planning:"mar",recap:"prat",equipe:"ind"};
 function renderSubnav(t){
   const list=SUBTABS[t]||[];
   document.getElementById("subnav").innerHTML=list.map(([k,l])=>`<button role="tab" data-sub="${k}" aria-selected="${subSel[t]===k}">${l}</button>`).join("");
@@ -2279,12 +2299,14 @@ function showTab(t,sub){
   if(sub) subSel[t]=sub;
   document.querySelectorAll("header nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
   const list=renderSubnav(t);
-  const s2=list.length?subSel[t]:null, sec=t==="planning"?(s2==="service"?"service":"planning"):t==="recap"?s2:t;
+  const s2=list.length?subSel[t]:null, sec=t==="planning"?(s2==="service"?"service":"planning"):(t==="recap"||t==="equipe")?s2:t;
   if(sec==="prat") renderPrat();
   if(sec==="annee") renderAnnual();
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
-  if(sec==="service"){renderSvc(); renderIndispo()}
+  if(sec==="service"||sec==="team"||sec==="needs") renderSvc();
+  if(sec==="ind") renderIndispo();
+  if(sec==="desir"){fillSelects(); renderDesirs()}
   if(sec==="params") renderParams();
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
   if(sec==="planning"){planView=s2; renderPlanning()}
@@ -2502,7 +2524,7 @@ document.getElementById("svUse5").onclick=()=>{const v=svc(); [1,2,3,4,5].forEac
 document.getElementById("svTeam").onclick=e=>{const i=e.target.dataset.svdel; if(i==null) return; const v=svc(); if(!confirm(`Retirer ${v.team[+i].name||"ce MAR"} de l'équipe du service ?`)) return; v.team.splice(+i,1); save(); renderSvc()};
 const svSectFromLabel=t=>{const x=svKey(t).normalize("NFD").replace(/[\u0300-\u036f]/g,""); return (SV_SECT.find(s=>svKey(s.l).normalize("NFD").replace(/[\u0300-\u036f]/g,"").startsWith(x.slice(0,4))||s.k.toUpperCase()===x)||{}).k};
 function svReadFile(input,cb){const f=input.files[0]; if(!f) return;
-  readTableText(f).then(t=>{cb(t); input.value=""}).catch(()=>{document.getElementById("svMsg").textContent="Fichier illisible (un fichier Excel demande une connexion internet)."; input.value=""})}
+  readTableText(f).then(t=>{cb(t); input.value=""}).catch(()=>{document.getElementById("svTeamMsg").textContent="Fichier illisible (un fichier Excel demande une connexion internet)."; input.value=""})}
 const svLines=txt=>{const L=txt.replace(/^\ufeff/,"").split(/\r?\n/).filter(l=>l.trim()); const sep=[";","\t",","].find(c=>(L[0]||"").includes(c))||";"; return L.map(l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,"")))};
 document.getElementById("svTeamImp").onchange=e=>svReadFile(e.target,txt=>{
   const v=svc(); let add=0, upd=0;
@@ -2511,7 +2533,7 @@ document.getElementById("svTeamImp").onchange=e=>svReadFile(e.target,txt=>{
     const m=v.team.find(x=>svKey(x.name)===svKey(c[0])), o={name:c[0],rate:+String(c[1]||"100").replace("%","")||100,sectors,specs};
     if(c.slice(4,8).some(Boolean)) o.q=[4,5,6,7].map(k=>/^vol/i.test(c[k]||"")?"vol":c[k]?svSectFromLabel(c[k])||"":"");
     if(m){Object.assign(m,o); upd++} else {v.team.push(o); add++}});
-  save(); renderSvc(); document.getElementById("svTeamBox").open=true; document.getElementById("svMsg").textContent=`Équipe importée : ${add} MAR ajouté(s), ${upd} mis à jour.`});
+  save(); renderSvc(); document.getElementById("svTeamMsg").textContent=`Équipe importée : ${add} MAR ajouté(s), ${upd} mis à jour.`});
 document.getElementById("svXlsx").onclick=async()=>{
   const msg=document.getElementById("svMsg"); msg.textContent="Préparation du fichier Excel…";
   try{
