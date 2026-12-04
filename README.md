@@ -36,6 +36,8 @@ Ce code évite un accès fortuit, mais ce n'est pas une vraie sécurité. Le sit
 
 Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de tout le service sur un trimestre, une ligne par MAR, une colonne par jour —, par secteur, trame Excel), **Équipe et absences** (indisponibilités, équipe, salles et consultations, répartition — nombres de MAR, besoin en ETP, optimisation, desiderata de secteur —, desiderata réa), **Paramètres** et, en dernier, **Détails réanimation** (vue annuelle des R1 / R2, récapitulatif par praticien, consultations du roulement).
 
+**Synchronisation entre appareils** : les données passent par le stockage en ligne (Google Sheet) ; chaque appareil doit y être connecté (Paramètres › Stockage en ligne, état « En ligne · à jour »). Paramètres › Stockage en ligne affiche, pour comparer deux appareils, la version du site, la version des données en ligne, l'heure de la dernière synchronisation et le nombre de MAR, d'indisponibilités et de semaines générées. Si le navigateur affiche une ancienne version du site (cache), un bandeau « Nouvelle version du site disponible — Recharger » apparaît. Les blocs réduits et la page ouverte restent propres à chaque appareil.
+
 **Téléphone** : sur petit écran, en-tête compact, onglets et sous-onglets sur une ligne qui défile au doigt, formulaires sur deux colonnes, grands tableaux défilant horizontalement (vue trimestrielle, vue annuelle, équipe).
 
 **Blocs repliables** : un clic sur le titre d'un bloc le réduit (▸) ou le déplie (▾) ; les boutons « Tout réduire » / « Tout déplier » en haut de chaque page agissent sur toute la page. Les blocs réduits sont retenus dans ce navigateur ; à l'impression, tout est déplié.

@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition par secteur</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · synchronisation vérifiable</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -255,6 +255,7 @@ header{position:relative}
   </nav>
 </header>
 
+<div id="newVer" hidden style="background:#f2b705;color:#1b2b2f;padding:8px 14px;text-align:center;font-weight:700">Nouvelle version du site disponible. <button class="btn small" id="newVerBtn" style="margin-left:8px">Recharger</button></div>
 <main>
 <!-- sous-onglets (Planning, Réa, Équipe et absences) -->
 <div class="subnav" id="subnav" role="tablist"></div>
@@ -536,6 +537,7 @@ header{position:relative}
       <button class="btn danger" id="cOff">Désactiver</button>
     </div>
     <p class="note" id="cMsg" role="status"></p>
+    <p class="note" id="cInfo" style="margin-top:6px"></p>
   </div>
   <div class="panel">
     <h2>Sauvegarde et partage</h2>
@@ -2418,7 +2420,7 @@ function showTab(t,sub){
   if(sec==="secteur") renderSector();
   if(sec==="tri") renderTri();
   if(sec==="desir"){fillSelects(); renderDesirs()}
-  if(sec==="params") renderParams();
+  if(sec==="params"){renderParams(); cloudInfo()}
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
   if(sec==="planning"){planView=s2; renderPlanning()}
 }
@@ -3035,8 +3037,8 @@ async function cloudPull(){
     if(!res.ok){cloudStatus(res.error==="code"?"En ligne : code refusé par le serveur":"En ligne : erreur ("+res.error+")","err");return}
     if(!res.state){cloud.version=res.version||0; cloud.synced=true; cloud.dirty=true; cloud.busy=false; await cloudPush(); return}   // premier usage : envoi des données de ce poste
     if(res.version!==cloud.version){cloud.version=res.version; cloudAdopt(res.state)}
-    cloud.synced=true; metaSave();
-    cloudStatus("En ligne · à jour "+hhmm(),"ok");
+    cloud.synced=true; metaSave(); cloud.last=hhmm();
+    cloudStatus("En ligne · à jour "+hhmm(),"ok"); cloudInfo();
   }catch(e){cloudStatus("Hors ligne : données de ce poste uniquement","warn")}
   finally{cloud.busy=false}
 }
@@ -3048,7 +3050,7 @@ async function cloudPush(){
   try{
     const T=sheetTables();
     const res=await cloudCall({action:"save",version:cloud.version,state,rea:T.rea,hebdo:T.hebdo,trame:T.trame});
-    if(res.ok){cloud.version=res.version; cloud.dirty=false; metaSave(); cloudStatus("En ligne · enregistré "+hhmm(),"ok")}
+    if(res.ok){cloud.version=res.version; cloud.dirty=false; metaSave(); cloud.last=hhmm(); cloudStatus("En ligne · enregistré "+hhmm(),"ok"); cloudInfo()}
     else if(res.error==="conflict"){
       cloud.dirty=false; cloud.version=res.version; metaSave(); cloudAdopt(res.state);
       cloudStatus("Modifié sur un autre poste : données rechargées. Refaites votre dernière modification si elle n'apparaît pas.","warn");
@@ -3056,6 +3058,11 @@ async function cloudPush(){
   }catch(e){cloudStatus("Hors ligne : modification gardée sur ce poste, nouvel essai dans 30 s","warn"); clearTimeout(cloud.timer); cloud.timer=setTimeout(cloudPush,30000)}
   finally{cloud.busy=false}
 }
+// résumé des données de ce poste (pour comparer téléphone et ordinateur)
+function cloudInfo(){const el=document.getElementById("cInfo"); if(!el) return; const v=(state&&state.svc)||{}, gen=Object.keys((state.svGen||{}).weeks||{}).length;
+  const ver=(document.querySelector("header h1 .ver")||{}).textContent||"";
+  el.innerHTML=`Ce poste : site <strong>${esc(ver)}</strong> · données en ligne version <strong>${cloud.version||"—"}</strong>${cloud.last?` · dernière synchronisation ${cloud.last}`:""} · ${(v.team||[]).length} MAR · ${(state.indispos||[]).length+((v.ind||[]).length)} indisponibilités · ${gen} semaine(s) générée(s).`+
+    ` Les blocs réduits et la page ouverte restent propres à chaque appareil.`}
 function cloudChanged(){
   // avant la première synchronisation, les données en ligne priment : rien n'est envoyé
   if(cloud.applying||!cloudUrl()||!unlocked||!appReady||!cloud.synced) return;
@@ -3070,6 +3077,12 @@ function cloudStart(){
   cloud.dirty?cloudPush():cloudPull();   // modification en attente (faite hors ligne) : envoyée d'abord
 }
 metaLoad();
+// version du site : si le serveur a une version plus récente que la page affichée (cache du navigateur), proposer de recharger
+async function checkSiteVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const t=await r.text();
+  const m=t.match(/<span class="ver"[^>]*>([^<]+)<\/span>/), cur=(document.querySelector("header h1 .ver")||{}).textContent||"";
+  if(m&&m[1].trim()!==cur.trim()) document.getElementById("newVer").hidden=false}catch(e){}}
+document.getElementById("newVerBtn").onclick=()=>{location.replace(location.pathname+"?v="+Date.now())};
+if(location.protocol.startsWith("http")){checkSiteVersion(); setInterval(()=>{if(document.visibilityState==="visible") checkSiteVersion()},300000)}
 document.getElementById("cUrl").value=cloudUrl();
 document.getElementById("cSave").onclick=()=>{
   const u=document.getElementById("cUrl").value.trim();
