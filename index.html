@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réorganisation</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · supprimer les indispos</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -345,6 +345,7 @@ header{position:relative}
       <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer un fichier (CSV ou Excel)
         <input type="file" id="iImport" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       </label>
+      <button class="btn ghost small danger" id="iClear" title="Supprime toutes les indisponibilités (ou seulement celles du MAR filtré)">Supprimer toutes les indisponibilités</button>
       <label style="flex-direction:row;align-items:center;gap:6px">Filtrer
         <select id="iFilter"><option value="">Tous les MAR</option></select>
       </label>
@@ -2016,6 +2017,13 @@ document.getElementById("iList").onclick=e=>{const id=e.target.dataset.del, k=e.
   if(id) state.indispos=state.indispos.filter(i=>i.id!==id); else if(k!=null) svc().ind.splice(+k,1); else return;
   save(); renderIndispo(); renderPlanning(); renderSvc()};
 document.getElementById("iFilter").onchange=renderIndispo;
+document.getElementById("iClear").onclick=()=>{const f=document.getElementById("iFilter").value, v=svc();
+  const who=!f?"":f.startsWith("n:")?f.slice(2):nm(+f), n=!f?state.indispos.length+v.ind.length:f.startsWith("n:")?v.ind.filter(x=>x.who===who).length:state.indispos.filter(i=>i.who==f).length;
+  if(!n){document.getElementById("iImpMsg").textContent="Aucune indisponibilité à supprimer."; return}
+  if(!confirm(`Supprimer ${who?`les ${n} indisponibilité(s) de ${who}`:`toutes les indisponibilités (${n}), pour tout le service`} ? Cette action est définitive (exportez une sauvegarde avant si besoin).`)) return;
+  if(!f){state.indispos=[]; v.ind=[]} else if(f.startsWith("n:")) v.ind=v.ind.filter(x=>x.who!==who); else state.indispos=state.indispos.filter(i=>i.who!=f);
+  save(); renderIndispo(); renderPlanning(); document.getElementById("iImpMsg").textContent=`${n} indisponibilité(s) supprimée(s)${who?` pour ${who}`:""}.`};
+document.getElementById("iFilter").addEventListener("change",e=>{const f=e.target.value; document.getElementById("iClear").textContent=f?`Supprimer celles de ${f.startsWith("n:")?f.slice(2):nm(+f)}`:"Supprimer toutes les indisponibilités"});
 
 /* ---------- Import d'indisponibilités (ajout, sans remplacer) ---------- */
 // Fichier CSV : MAR;Du;Au;Motif;Commentaire (séparateur ; , ou tabulation ; dates AAAA-MM-JJ ou JJ/MM/AAAA ;
@@ -2336,6 +2344,8 @@ const SV_CDEF={c_visc:[2,1,1,1,0],c_endo:[2,1,1,2,0],c_ortho:[0,1,1,0,1],c_orl:[
 function svc(){
   state.svc=state.svc||{}; const v=state.svc;
   v.team=v.team||[]; v.ind=v.ind||[];
+  // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
+  if(!v.renWS){v.renWS=1; if(!v.team.some(m=>svKey(m.name)==="WS")) v.team.forEach(m=>{if(svKey(m.name)==="SW") m.name="WS"}); v.ind.forEach(x=>{if(svKey(x.who)==="SW") x.who="WS"})}
   if(!v.needs||Object.values(v.needs).some(x=>!Array.isArray(x.rooms))) v.needs={};   // ancien format (min / max)
   v.needs={...JSON.parse(JSON.stringify(SV_NEEDS)),...v.needs};
   v.cons={...JSON.parse(JSON.stringify(SV_CDEF)),...(v.cons||{})}; if(v.useRea==null) v.useRea=true;
