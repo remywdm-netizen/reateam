@@ -201,7 +201,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · import grille gardes</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · changement MAR du roulement</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2203,7 +2203,13 @@ function renderParams(){
   const yr=yearWeeks(isoYear(parse(state.start))).length;
   document.getElementById("pProrata").innerHTML=[1,2,3,4,5].map(j=>`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prorata="${j}"${state.prorata[j]?" checked":""}> ${esc(nm(j))} (${QUOT[j]})</label><label style="flex-direction:row;align-items:center;gap:4px">max <input type="number" min="0" max="52" data-r1max="${j}" value="${r1Cap(j)||""}" placeholder="—" style="width:56px"> R1/an</label><span class="note" style="margin:0">visé : ${r1Target(j,yr).toFixed(1).replace(".",",")}</span></div>`).join("");
   document.getElementById("pStart").value=state.start;
-  document.getElementById("pNames").innerHTML=[1,2,3,4,5,6,7,8].map(j=>`<label>${j<=5?"MAR du roulement":j===6?"Extérieur réa":j===7?"Extérieur renfort":"MAR d'appoint (endoscopie, sur proposition)"} <span class="chip">${QUOT[j]}</span><input data-name="${j}" value="${esc(nm(j))}"></label>`).join("");
+  // MAR du roulement : menu déroulant avec toute l'équipe du service (le poste garde ses semaines de réa)
+  const team=[...new Set((svc().team||[]).map(m=>(m.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const sel=j=>{const others=[1,2,3,4,5,6,7,8].filter(k=>k!==j).map(k=>svKey(nm(k)));
+    const list=[nm(j),...team.filter(n=>svKey(n)!==svKey(nm(j))&&!others.includes(svKey(n)))];
+    return `<select data-rot="${j}">${list.map(n=>`<option${svKey(n)===svKey(nm(j))?" selected":""}>${esc(n)}</option>`).join("")}</select>`};
+  document.getElementById("pNames").innerHTML=[1,2,3,4,5,6,7,8].map(j=>`<label>${j<=5?`MAR du roulement ${j}`:j===6?"Extérieur réa":j===7?"Extérieur renfort":"MAR d'appoint (endoscopie, sur proposition)"} <span class="chip">${QUOT[j]}</span>${j<=5?sel(j):`<input data-name="${j}" value="${esc(nm(j))}">`}</label>`).join("")+
+    `<p class="note" style="grid-column:1/-1">Changer un MAR du roulement : choisissez-le dans l'équipe du service (Planning › Service complet). Il reprend telles quelles les semaines de réa (R1, R2, endoscopie) du poste ; les semaines des autres MAR du roulement ne changent pas. Les absences suivent chaque personne : celles du MAR remplacé restent dans la liste du service, celles du nouveau MAR s'appliquent au planning réa. Les desiderata du MAR remplacé sont retirés.</p>`;
 }
 document.getElementById("pStart").onchange=e=>{
   if(!e.target.value) return; const mon=mondayOf(parse(e.target.value)); state.start=iso(mon); e.target.value=state.start;
@@ -2215,6 +2221,15 @@ document.getElementById("pProrata").onchange=e=>{
   const j=e.target.dataset.prorata; if(!j) return;
   state.prorata={...state.prorata,[j]:e.target.checked}; save(); renderParams();
   document.getElementById("pMsg").textContent=`Part de R1 de ${nm(+j)} : ${e.target.checked?"au prorata du temps de travail":"égale aux autres"}.`};
+document.getElementById("pNames").onchange=e=>{const j=+e.target.dataset.rot; if(!j) return;
+  const old=nm(j), neu=e.target.value; if(svKey(neu)===svKey(old)) return;
+  if(!confirm(`Remplacer ${old} par ${neu} dans le roulement réa (poste ${j}, ${QUOT[j]}) ?\n\n${neu} reprend les semaines de réa de ce poste ; celles des autres MAR ne changent pas.`)){renderParams(); return}
+  // absences de l'ancien MAR → liste du service (sous son nom) ; ses desiderata sont retirés
+  const v=svc(); state.indispos.filter(i=>+i.who===j).forEach(i=>{ if(!v.ind.some(x=>svKey(x.who)===svKey(old)&&x.from===i.from&&x.to===i.to)) v.ind.push({who:old,from:i.from,to:i.to,motif:i.motif,note:i.note||"",...(i.src?{src:i.src}:{})})});
+  state.indispos=state.indispos.filter(i=>+i.who!==j); const nd=state.desirs.filter(d=>+d.who===j).length; state.desirs=state.desirs.filter(d=>+d.who!==j);
+  state.names[j]=neu; migrateInd();   // absences du nouveau MAR → planning réa
+  save(); renderParams(); renderRules(); fillOffSelect(); fillPrat(); fillSelects(); renderIndispo(); renderPlanning();
+  document.getElementById("pMsg").textContent=`${neu} remplace ${old} dans le roulement réa (poste ${j}) : mêmes semaines de réa, les autres MAR ne changent pas.`+(nd?` ${nd} desiderata de ${old} retiré(s).`:"")+(QUOT[j]?` Quotité du poste : ${QUOT[j]}.`:"")};
 document.getElementById("pNames").oninput=e=>{const j=e.target.dataset.name; if(!j) return;
   state.names[j]=e.target.value.trim()||DEFAULT_NAMES[j]; save(); renderRules(); fillOffSelect(); fillPrat(); fillSelects(); renderIndispo(); renderPlanning();};
 document.getElementById("expBtn").onclick=()=>{
@@ -2250,6 +2265,7 @@ function showTab(t,sub){
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
   if(sec==="service"){renderSvc(); renderIndispo()}
+  if(sec==="params") renderParams();
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
   if(sec==="planning"){planView=s2; renderPlanning()}
 }
