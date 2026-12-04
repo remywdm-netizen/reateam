@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · jours travaillés (LB)</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa : LC + volants</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2377,6 +2377,7 @@ function svc(){
   if(!v.lcRea2&&v.team.some(m=>svKey(m.name)==="LC")){v.lcRea2=1; v.team.forEach(m=>{if(svKey(m.name)==="LC"){m.onlyRea=true; m.rate=50; m.sectors=["rea"]; m.q=["rea","rea","rea","rea"]; m.qb=["","","",""]}})}
   if(!v.volInit&&v.team.length>6){v.volInit=1; v.team.forEach(m=>{if(!svIsRot(m)&&!(m.q||[]).some(Boolean)&&(m.sectors||[]).filter(k=>k!=="rea").length>=5) m.q=["vol","vol","vol","vol"]})}
   if(!v.lbDays&&v.team.some(m=>svKey(m.name)==="LB")){v.lbDays=1; v.team.forEach(m=>{if(svKey(m.name)==="LB") m.days=[1,1,1,0,0]})}
+  if(!v.reaFix){v.reaFix=1; v.team.forEach(m=>{if(!m.onlyRea&&svKey(m.name)!=="LC"&&m.q) m.q=m.q.map(x=>x==="rea"?"":x)})}
   if(!Array.isArray(v.rotBloc)) v.rotBloc=["endo","endo","endo","endo"];
   if(!v.rbT1){v.rbT1=1; for(const j of [1,2,3,4,5]){const m=v.team.find(x=>svKey(x.name)===svKey(nm(j))); if(m&&!(m.q||[])[0]){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); m.q[0]="reabloc"; m.qb[0]="endo"}}}
   // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
@@ -2414,6 +2415,9 @@ const svQuarter=m=>svQ<0?"":svIsRot(m)?"reabloc":m.q?m.q[svQ]||"":"";
 const svBloc=m=>svQ<0?"":svIsRot(m)?((svCur||svc()).rotBloc||[])[svQ]||"endo":m.qb?m.qb[svQ]||"":"";
 function svEligible(m,k){const nd=(svCur||svc()).needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k||rb);
+  if(m.onlyRea) return k==="rea";   // LC : réanimation uniquement
+  // réa : seul LC (réparti en réa) est fixe ; les postes non pourvus ne sont complétés que par des volants
+  if(k==="rea") return q==="rea"||rb||(svPhase===2&&q==="vol");
   if(svPhase===1&&q==="vol") return false;   // volants : seulement pour compléter les postes non pourvus (phase 2)
   if(svPhase===1&&q) return q===k||rb;
   return true}   // tous les MAR peuvent travailler partout (phase 2 : compléter les postes non pourvus)
@@ -2454,7 +2458,8 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       if(v.useRea||v.useEndo) for(const j of [1,2,3,4,5,8]) if(D.cell[j].ind&&!absentSet.has(svKey(nm(j)))){day.absent.push({name:nm(j),motif:D.cell[j].ind.motif}); absentSet.add(svKey(nm(j)))}
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
-      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)); if(!c.length) return null;
+      // 1er passage : un MAR à temps partiel au-delà de sa quotité n'est pas pris (il peut l'être au 2e passage, après les autres)
+      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
         const nr=x=>k==="rea"&&!(x.sectors||[]).includes("rea")?1:0;   // en réa : d'abord les MAR cochés « Réa »
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
@@ -2483,11 +2488,12 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       svQ=Math.floor(D.date.getMonth()/3);
       for(svPhase=1;svPhase<=2;svPhase++)
       for(let guard=0;guard<100;guard++){
-        const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k))); if(!open.length) break;
+        const ok=mm=>!(svPhase===1&&overQ(mm));
+        const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k)&&ok(mm))); if(!open.length) break;
         const prio=k=>["rea","endo"].includes(k)?-1000:0;
         open.sort((a,b)=>prio(a)-prio(b)||(pool.filter(mm=>svEligible(mm,a)).length-rest(a))-(pool.filter(mm=>svEligible(mm,b)).length-rest(b)));
         const k=open[0], flex=mm=>order.filter(q=>q!==k&&rest(q)>0&&svEligible(mm,q)).length;
-        const mm=take(k,x=>flex(x)*100000+sc(k)(x)); put(k,mm);
+        const mm=take(k,x=>flex(x)*100000+sc(k)(x)); if(!mm) break; put(k,mm);
       }
       svPhase=2; svQ=-1;
       // 3) consultations de l'après-midi par les MAR du secteur, en gardant au bloc 1 MAR pour 2 salles
@@ -2559,7 +2565,7 @@ function renderSvc(){
     `<tr style="background:var(--accent-bg,#e6f2f1)"><td><strong>Roulement réa / bloc</strong><br><small class="note">5 MAR du roulement</small></td>`+[0,1,2,3].map(t=>`<td><label style="flex-direction:row;align-items:center;gap:4px;font-size:.85em">Bloc <select data-svrb="${t}">`+SV_SECT.filter(x=>x.k!=="rea").map(x=>`<option value="${x.k}"${(v.rotBloc[t]||"endo")===x.k?" selected":""}>${x.l}</option>`).join("")+`</select></label></td>`).join("")+`<td colspan="3" class="note" style="font-size:.85em">Même roulement pour les 5 : réa selon le planning réa, hors réa ce bloc</td></tr>`+
     v.team.map((m,i)=>`<tr><td style="white-space:nowrap"><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}"${rotJ(m.name)?" readonly":""} style="width:70px" title="Quotité ${m.rate||100} %${(m.specs||[]).length?" · "+esc(m.specs.join(", ")):""}">${(j=>j&&j<=5?` <span class="chip" title="MAR du roulement réa / endo (poste ${j}) : nom modifiable dans Paramètres">Roulement réa</span>`:"")(rotJ(m.name))}</td>`+
       (rotJ(m.name)&&rotJ(m.name)<=5?[0,1,2,3].map(t=>`<td class="note">Réa / bloc<br><small>${esc(svSectLabel(v.rotBloc[t]||"endo"))}</small></td>`).join(""):
-      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||"", qb=(m.qb||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],["reabloc","Réa / bloc"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select>`+
+      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||"", qb=(m.qb||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}">`+[["","—"],["reabloc","Réa / bloc"],...SV_SECT.filter(x=>x.k!=="rea"||q==="rea"||m.onlyRea).map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select>`+
         (q==="reabloc"?`<br><label style="flex-direction:row;align-items:center;gap:4px;margin-top:4px;font-size:.85em">Bloc <select data-sv="qb" data-t="${t}" data-i="${i}" style="font-size:.95em">`+[["","—"],...SV_SECT.filter(x=>x.k!=="rea").map(x=>[x.k,x.l])].map(([k,l])=>`<option value="${k}"${qb===k?" selected":""}>${l}</option>`).join("")+`</select></label>`:"")+`</td>`}).join(""))+
       `<td style="white-space:nowrap"><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sv="sprea" data-i="${i}"${(m.sectors||[]).includes("rea")?" checked":""}> Réa</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-sv="sppedia" data-i="${i}"${(m.specs||[]).some(x=>svKey(x)==="PÉDIA"||svKey(x)==="PEDIA")?" checked":""}> Pédia</label><label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-left:10px" title="Planifié en dernier : seulement s'il manque quelqu'un"><input type="checkbox" data-sv="splast" data-i="${i}"${m.last?" checked":""}> En dernier</label></td>`+
       `<td style="white-space:nowrap">${["L","M","M","J","V"].map((l,d)=>`<label style="flex-direction:column;display:inline-flex;align-items:center;font-size:.75em;margin-right:2px" title="${DAYS[d]}">${l}<input type="checkbox" data-sv="day" data-d="${d}" data-i="${i}"${!m.days||m.days[d]?" checked":""}></label>`).join("")}</td>`+
@@ -2624,7 +2630,7 @@ const svMovable=m=>m.name&&!svIsRot(m)&&!m.last&&!m.onlyRea;   // LC : réanimat
 function svCounts(t){const o={}; svc().team.filter(svMovable).forEach(m=>{const q=(m.q||[])[t]||""; if(q&&q!=="vol"&&q!=="reabloc") o[q]=(o[q]||0)+1}); return o}
 function renderCounts(){const el=document.getElementById("svCnt"); if(!el) return; const C=[0,1,2,3].map(svCounts);
   el.innerHTML=`<table class="list" style="width:auto"><thead><tr><th>Secteur</th>${["T1","T2","T3","T4"].map(x=>`<th class="num">${x}</th>`).join("")}</tr></thead><tbody>`+
-    SV_SECT.map(x=>`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>`<td class="num"><input type="number" min="0" max="15" data-cnt="${x.k}" data-t="${t}" value="${C[t][x.k]||0}" style="width:52px"></td>`).join("")}</tr>`).join("")+
+    SV_SECT.map(x=>x.k==="rea"?`<tr><td>${x.l}</td><td colspan="4" class="note">Roulement, LC (fixe) et volants uniquement</td></tr>`:`<tr><td>${x.l}</td>${[0,1,2,3].map(t=>`<td class="num"><input type="number" min="0" max="15" data-cnt="${x.k}" data-t="${t}" value="${C[t][x.k]||0}" style="width:52px"></td>`).join("")}</tr>`).join("")+
     `<tr><td class="note">Volants</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>(m.q||[])[t]==="vol").length}</td>`).join("")}</tr>`+
     `<tr><td class="note">Sans répartition (—)</td>${[0,1,2,3].map(t=>`<td class="num note">${svc().team.filter(m=>svMovable(m)&&!((m.q||[])[t])).length}</td>`).join("")}</tr></tbody></table>`}
 function svSetCount(k,t,want){
@@ -2651,7 +2657,7 @@ async function svOptimize(y,t){
   // MAR concernés : hors roulement, hors « En dernier », habilités dans au moins 2 secteurs ; choix parmi leurs secteurs
   // tous les MAR peuvent travailler partout : chaque MAR peut être réparti dans n'importe quel secteur (pédiatrie : spécificité Pédia)
   const okS=(m,k)=>{const sp=(v.needs[k]||{}).spec; return !sp||(m.specs||[]).some(x=>svKey(x)===svKey(sp))};
-  const cand=v.team.filter(m=>svMovable(m)&&(m.q||[])[t]!=="vol").map(m=>({m,orig:(m.q||[])[t]||"",origArr:m.q?m.q.slice():null,opts:SV_SECT.map(x=>x.k).filter(k=>okS(m,k)&&(v.needs[k].rooms||[]).some(Number))}));
+  const cand=v.team.filter(m=>svMovable(m)&&(m.q||[])[t]!=="vol").map(m=>({m,orig:(m.q||[])[t]||"",origArr:m.q?m.q.slice():null,opts:SV_SECT.map(x=>x.k).filter(k=>k!=="rea"&&okS(m,k)&&(v.needs[k].rooms||[]).some(Number))}));
   const setQ=(m,val)=>{m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[t]=val};
   const cnt0=svCounts(t); const before=svOptCost(from,n);
   // 1) répartition de départ : chaque MAR va dans le secteur qui manque le plus de monde (besoin moyen par jour − MAR fixes),
