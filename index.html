@@ -201,7 +201,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · priorité réa / endo</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · import Excel</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -348,8 +348,8 @@ header{position:relative}
   <div class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <h2 style="margin:0">Indisponibilités enregistrées</h2>
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer un fichier (CSV)
-        <input type="file" id="iImport" accept=".csv,text/csv,text/plain" hidden>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer un fichier (CSV ou Excel)
+        <input type="file" id="iImport" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       </label>
       <label style="flex-direction:row;align-items:center;gap:6px">Filtrer
         <select id="iFilter"><option value="">Tous les MAR</option></select>
@@ -386,7 +386,7 @@ header{position:relative}
     <p class="note">Cochez pour chaque MAR les secteurs où il peut travailler, et ajoutez ses spécificités (ex. « Pédia ») : un secteur qui exige une spécificité (voir Besoins) n'est confié qu'aux MAR qui l'ont. Import possible d'un fichier CSV : <code>MAR;Quotité;Secteurs;Spécificités</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies »).</p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV)<input type="file" id="svTeamImp" accept=".csv,text/csv,text/plain" hidden></label>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
       <button class="btn small ghost" id="svUse5">Ajouter les 5 MAR réa / endo</button>
     </div>
     <div class="scroll"><div id="svTeam"></div></div>
@@ -401,7 +401,7 @@ header{position:relative}
     <summary style="cursor:pointer;font-weight:700">Indisponibilités du service</summary>
     <p class="note">Import d'un fichier CSV au format des indisponibilités : <code>MAR;Du;Au;Motif;Commentaire</code> (dates AAAA-MM-JJ ou JJ/MM/AAAA). Les indisponibilités des MAR du planning réa / endoscopie saisies dans l'onglet Indisponibilités sont aussi prises en compte.</p>
     <div class="row">
-      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer des indisponibilités (CSV)<input type="file" id="svIndImp" accept=".csv,text/csv,text/plain" hidden></label>
+      <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer des indisponibilités (CSV ou Excel)<input type="file" id="svIndImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
       <button class="btn small danger" id="svIndClear">Tout effacer</button>
     </div>
     <p class="note" id="svIndMsg" role="status"></p>
@@ -2002,8 +2002,25 @@ function importIndispos(text){
   return `${add} indisponibilité${add>1?"s":""} ajoutée${add>1?"s":""}`+(dup?`, ${dup} déjà présente${dup>1?"s":""}`:"")+(err.length?`, ${err.length} ligne${err.length>1?"s":""} ignorée${err.length>1?"s":""} (MAR inconnu ou date invalide : ${err.join(", ")})`:"")+"."+
     (first.length?` En 1re semaine de réa : ${first.join(", ")} ; voir les propositions d'échange dans le planning, puis « Régénérer le planning ».`:"");
 }
-document.getElementById("iImport").onchange=e=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader();
-  r.onload=()=>{document.getElementById("iImpMsg").textContent=importIndispos(r.result)}; r.readAsText(f,"utf-8"); e.target.value=""};
+// Lecture d'un fichier d'import : CSV tel quel, ou Excel (.xlsx) converti en lignes « ; » (toutes les feuilles ;
+// les dates Excel deviennent AAAA-MM-JJ ; les lignes sans contenu et les en-têtes répétés sont écartés)
+async function readTableText(file){
+  if(!/\.xlsx$/i.test(file.name)) return await file.text();
+  if(!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  const val=v=>{if(v==null) return ""; if(v instanceof Date) return v.toISOString().slice(0,10);
+    if(typeof v==="object"){if(v.richText) return v.richText.map(x=>x.text).join(""); if(v.text!=null) return String(v.text); if(v.result!=null) return val(v.result); if(v.formula) return ""}
+    return String(v).replace(/[;\r\n]+/g," ").trim()};
+  const out=[]; let head=null;
+  wb.eachSheet(ws=>ws.eachRow({includeEmpty:false},row=>{const c=[]; for(let i=1;i<=Math.max(row.cellCount,5);i++) c.push(val(row.getCell(i).value));
+    if(!c.some(Boolean)) return; const line=c.join(";").replace(/;+$/,"");
+    if(!head){head=line; out.push(line); return} if(line===head) return; out.push(line)}));
+  return out.join("\n");
+}
+document.getElementById("iImport").onchange=async e=>{const f=e.target.files[0]; if(!f) return; const msg=document.getElementById("iImpMsg");
+  try{msg.textContent="Lecture du fichier…"; msg.textContent=importIndispos(await readTableText(f))}
+  catch(err){msg.textContent="Fichier illisible"+(/\.xlsx$/i.test(f.name)?" (la lecture des fichiers Excel demande une connexion internet)":"")+"."}
+  e.target.value=""};
 
 /* ---------- Jours off hebdomadaires proposés (temps partiel 80 %) ---------- */
 // Pour chaque semaine, on teste chaque jour où le MAR est en endoscopie ou en 2e semaine de réa (sans consultation
@@ -2401,7 +2418,8 @@ document.getElementById("svAdd").onclick=()=>{svc().team.push({name:"",rate:100,
 document.getElementById("svUse5").onclick=()=>{const v=svc(); [1,2,3,4,5].forEach(j=>{if(!v.team.some(m=>svKey(m.name)===svKey(nm(j)))) v.team.push({name:nm(j),rate:Math.round((RATE[j]||1)*100),sectors:["rea","endo"],specs:[]})}); save(); renderSvc()};
 document.getElementById("svTeam").onclick=e=>{const i=e.target.dataset.svdel; if(i==null) return; const v=svc(); if(!confirm(`Retirer ${v.team[+i].name||"ce MAR"} de l'équipe du service ?`)) return; v.team.splice(+i,1); save(); renderSvc()};
 const svSectFromLabel=t=>{const x=svKey(t).normalize("NFD").replace(/[\u0300-\u036f]/g,""); return (SV_SECT.find(s=>svKey(s.l).normalize("NFD").replace(/[\u0300-\u036f]/g,"").startsWith(x.slice(0,4))||s.k.toUpperCase()===x)||{}).k};
-function svReadFile(input,cb){const f=input.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{cb(r.result); input.value=""}; r.readAsText(f,"utf-8")}
+function svReadFile(input,cb){const f=input.files[0]; if(!f) return;
+  readTableText(f).then(t=>{cb(t); input.value=""}).catch(()=>{document.getElementById("svMsg").textContent="Fichier illisible (un fichier Excel demande une connexion internet)."; input.value=""})}
 const svLines=txt=>{const L=txt.replace(/^\ufeff/,"").split(/\r?\n/).filter(l=>l.trim()); const sep=[";","\t",","].find(c=>(L[0]||"").includes(c))||";"; return L.map(l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,"")))};
 document.getElementById("svTeamImp").onchange=e=>svReadFile(e.target,txt=>{
   const v=svc(); let add=0, upd=0;
