@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · optimisation : peu de changements</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · consultations lib endo</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2432,10 +2432,11 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
   const rate=m=>Math.max(.2,(+m.rate||100)/100);
   // quotité : un MAR à temps partiel n'est pris au-delà de sa part de jours (depuis le début de l'année) qu'à défaut d'autre MAR
   const worked={}; let nDays=0;
+  const libBloc={};   // date → MAR au bloc l'après-midi (suite de leur consultation lib de la semaine précédente)
   const overQ=m=>rate(m)<1&&(worked[m.name]||0)>=rate(m)*(nDays+1)+.5?1:0;
   for(let m=start, k=0; k<200; m=addDays(m,7), k++){
     const inOut=m>=from&&m<addDays(from,7*n); if(m>=addDays(from,7*n)) break;
-    const W=buildWeek(m), wk={monday:m,days:[]}; let prev={};
+    const W=buildWeek(m), wk={monday:m,days:[]}; let prev={}; const libWeek=new Set();   // consultants lib de la semaine
     W.days.forEach((D,d)=>{
       const di=D.di, day={date:D.date,di,assign:{},cons:{},absent:[],free:[],alerts:[],imported:{}};
       SV_SECT.forEach(x=>day.assign[x.k]=[]); SV_CONS.forEach(x=>day.cons[x.k]=[]);
@@ -2445,7 +2446,9 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         // réanimation reprise du planning réa (R1, R2, extérieur réa ; le renfort extérieur n'est pas compté)
         const C=D.cell, rea=[], endo=[], cons=[];
         // (l'« Extérieur réa » du planning réa n'est pas repris : le poste est tenu par un MAR de l'équipe, nommé)
+        day.blocLib=[]; day.libImp=[];
         for(const j of [1,2,3,4,5,8]){const r=C[j].role; if(!r||r==="INDISPO") continue;
+          if(r==="BLOC") day.blocLib.push(nm(j)); if(r==="CONSX") day.libImp.push(nm(j));
           if(r==="REA"||r==="REA_CONS") rea.push(nm(j)); if(["ENDO","CONS","CONSX","BLOC"].includes(r)) endo.push(nm(j)); if(["CONS","CONSX","REA_CONS"].includes(r)) cons.push(nm(j))}
         day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x)));
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
@@ -2476,14 +2479,20 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         const q=svQuarter(mm), dest=q==="reabloc"&&svBloc(mm)?svBloc(mm):"endo";
         if(!day.assign[dest]||day.assign[dest].length>=capN(dest)) continue;
         pool=pool.filter(x=>x!==mm); day.assign[dest].push(mm.name); cnt[mm.name][dest]=(cnt[mm.name][dest]||0)+1; tot[mm.name]++}
+      day.blocLib=day.blocLib||[]; day.libImp=day.libImp||[];
+      for(const nme of libBloc[di]||[]){
+        if(absentSet.has(svKey(nme))){day.alerts.push(`Bloc après consultation lib de ${nme} non assuré (absent)`); continue}
+        const mm=pool.find(x=>x.name===nme); if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(nme); cnt[nme].endo=(cnt[nme].endo||0)+1; tot[nme]++}
+        if(!day.blocLib.includes(nme)) day.blocLib.push(nme)}
       const sc=k=>mm=>(prev[mm.name]===k?-1000:0)+((cnt[mm.name][k]||0)+1)/rate(mm)*10+(tot[mm.name]+1)/rate(mm);
       const put=(k,mm)=>{day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++};
-      const consNeed=c=>day.imported[c.k]?0:((v.cons[c.k]||[])[d]||0);
+      // consultation d'endoscopie reprise du planning réa / endo : seules celles qui manquent restent à pourvoir (par un MAR d'endoscopie)
+      const consNeed=c=>day.imported[c.k]?(c.k==="c_endo"?Math.max(0,((v.cons.c_endo||[])[d]||0)-day.cons.c_endo.length):0):((v.cons[c.k]||[])[d]||0);
       // effectif d'un secteur : MAR nécessaires au bloc (1 pour 2 salles) + MAR qui partent en consultation l'après-midi
       const isM=c=>svMorning(((v.chours||{})[c.k]||[])[d]);
       // le matin et l'après-midi, le bloc garde 1 MAR pour 2 salles : effectif = besoin + max(consultations du matin, de l'après-midi)
       // effectif = max(bloc du matin + consultations du matin, bloc de l'après-midi + consultations de l'après-midi)
-      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),svNeedPM(k,d)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0))};
+      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),svNeedPM(k,d)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0)+(k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0))};   // endoscopie : + MAR au bloc l'après-midi (suite de consultation lib)
       // 2) réa / endoscopie d'abord (compléter le planning réa / endo), puis les secteurs qui ont le moins de MAR possibles
       const order=SV_SECT.map(x=>x.k).sort((a,b)=>(["rea","endo"].includes(b)-["rea","endo"].includes(a))||pool.filter(mm=>svEligible(mm,a)).length-pool.filter(mm=>svEligible(mm,b)).length);
       // affectation : à chaque étape, le secteur le plus tendu (réa / endo d'abord) reçoit le MAR le moins polyvalent,
@@ -2501,19 +2510,34 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       }
       svPhase=2; svQ=-1;
       // 3) consultations de l'après-midi par les MAR du secteur, en gardant au bloc 1 MAR pour 2 salles
-      const inCons=new Set(), inConsM=new Set(), consCnt={}; day.consM=inConsM;
+      const inCons=new Set(day.blocLib), inConsM=new Set(), consCnt={}; day.consM=inConsM;
+      if(day.blocLib.length) day.cons.__bloc=day.blocLib.slice();   // au bloc l'après-midi (affichage : « matin » en endoscopie)
+      if(day.imported.c_endo) day.cons.c_endo.forEach(n=>inCons.add(n));
       const rt=n=>rate(team.find(x=>x.name===n)||{}), cc=n=>(cnt[n]&&cnt[n].__cons)||0;
       const pickCons=(list,k)=>list.filter(n=>!inCons.has(n)&&!inConsM.has(n)).sort((a,b)=>cc(a)/rt(a)-cc(b)/rt(b)||a.localeCompare(b))[0];
-      for(const c of SV_CONS){ if(day.imported[c.k]) continue;
-        while(day.cons[c.k].length<consNeed(c)){
+      // consultation lib d'endoscopie : celle du mardi et une du jeudi ; le consultant fait le bloc le lundi (mardi) après-midi suivant,
+      // il doit donc être présent ce jour-là ; jamais les deux consultations lib d'une même semaine
+      const libTarget=d===1?addDays(m,7):d===3?addDays(m,8):null; day.libImp.forEach(n=>libWeek.add(n));
+      const freeOn=(n,dt)=>{const mm=team.find(x=>x.name===n); const g=dt.getDay()-1; return !svAbsent(n,iso(dt))&&!(mm&&mm.days&&!mm.days[g])};
+      const isEndoMAR=mm=>svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo");
+      for(const c of SV_CONS){ const endoC=c.k==="c_endo"; if(day.imported[c.k]&&!endoC) continue;
+        const need=endoC&&day.imported[c.k]?((v.cons.c_endo||[])[d]||0):consNeed(c);   // (total attendu : reprises + manquantes)
+        while(day.cons[c.k].length<need){
           let who=null;
+          const lib=endoC&&libTarget&&(d===1||!day.libImp.length)&&!day.cons[c.k].some(n=>libWeek.has(n)&&d===3);
+          const okLib=n=>!lib||(!libWeek.has(n)&&freeOn(n,libTarget));
+          const pickC=list=>pickCons(list.filter(n=>!day.blocLib.includes(n)&&okLib(n)));
           const away=isM(c)?inConsM:inCons;   // consultants de la même demi-journée
           const nH=k=>isM(c)?svNeed(k,d):svNeedPM(k,d);   // MAR à garder au bloc sur la demi-journée de la consultation
-          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=pickCons(day.assign[c.sect]) }
+          if(c.sect){ if(day.assign[c.sect].filter(n=>!away.has(n)).length>nH(c.sect)) who=endoC?pickC(day.assign[c.sect]):pickCons(day.assign[c.sect]) }
           else{ for(const k of order) if(day.assign[k].filter(n=>!away.has(n)).length>nH(k)){who=pickCons(day.assign[k]); if(who) break}
             if(!who){const mm=take("__any",x=>(tot[x.name]+1)/rate(x)); if(mm){who=mm.name; tot[mm.name]++}} }
-          if(!who){day.alerts.push(`${c.l} : non couverte (sécurité au bloc${c.sect?` en ${svSectLabel(c.sect).toLowerCase()}`:""})`); break}
+          // endoscopie : sinon un MAR d'endoscopie disponible vient faire la consultation (matin en endoscopie)
+          if(!who&&endoC){const mm=pool.filter(x=>isEndoMAR(x)&&!overQ(x)&&okLib(x.name)).sort((a,b)=>cc(a.name)/rate(a)-cc(b.name)/rate(b)||a.name.localeCompare(b.name))[0];
+            if(mm){pool=pool.filter(x=>x!==mm); day.assign.endo.push(mm.name); cnt[mm.name].endo=(cnt[mm.name].endo||0)+1; tot[mm.name]++; who=mm.name}}
+          if(!who){day.alerts.push(`${c.l} : non couverte (${endoC&&lib?"consultation lib : aucun MAR d'endoscopie libre pour le bloc suivant":`sécurité au bloc${c.sect?` en ${svSectLabel(c.sect).toLowerCase()}`:""}`})`); break}
           day.cons[c.k].push(who); (isM(c)?inConsM:inCons).add(who); consCnt[who]=(consCnt[who]||0)+1; if(cnt[who]) cnt[who].__cons=cc(who)+1;
+          if(lib){libWeek.add(who); const k2=iso(libTarget); (libBloc[k2]=libBloc[k2]||[]).push(who); (day.libC=day.libC||[]).push(who)}
         }}
       // manques au bloc / aux postes
       SV_SECT.forEach(x=>{const A=day.assign[x.k], am=A.filter(n=>!inConsM.has(n)).length, pm=A.filter(n=>!inCons.has(n)).length, nb=svNeed(x.k,d), np=svNeedPM(x.k,d), u=v.needs[x.k].per>1?"salles":"postes";
@@ -2590,7 +2614,7 @@ function renderSvc(){
       const rp=svRoomsPM(x.k,d), ra=v.needs[x.k].rooms[d]||0;
       return `<td${short?' style="background:#fde2e0"':""}><small style="color:var(--muted)">${ra}${rp!==ra?` (ap-m ${rp})`:""} ${v.needs[x.k].per>1?"salle(s)":"poste(s)"}</small><br>${a.map(n=>esc(n)+(cm.has(n)?" <small>(ap-m)</small>":am.includes(n)?"":" <small>(matin)</small>")).join(", ")||"—"}</td>`}).join("")}</tr>`).join("")+
     SV_CONS.filter(c=>wk.days.some((dd,d)=>dd.cons[c.k].length||(v.cons[c.k]||[])[d])).map(c=>`<tr><th scope="row">${c.l} </th>${wk.days.map((dd,d)=>{const need=(v.cons[c.k]||[])[d]||0, l=dd.cons[c.k], h=((v.chours||{})[c.k]||[])[d];
-      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map(esc).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
+      return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map(n=>esc(n)+((dd.libC||[]).includes(n)||(dd.libImp||[]).includes(n)?" <small>(lib)</small>":"")).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
     `<tr><th scope="row">Absents</th>${wk.days.map(dd=>`<td>${dd.absent.map(x=>`${esc(x.name)} <small>(${esc(x.motif)})</small>`).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Non placés <small class="note">(ni absents ni affectés)</small></th>${wk.days.map(dd=>`<td>${dd.free.map(esc).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Alertes</th>${wk.days.map(dd=>`<td style="color:var(--crit)">${dd.alerts.map(esc).join("<br>")}</td>`).join("")}</tr>`+
