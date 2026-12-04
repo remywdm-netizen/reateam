@@ -201,7 +201,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · gardes présentes</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · répartition trimestrielle</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -313,7 +313,7 @@ header{position:relative}
   <div id="svOut"></div>
   <details class="panel" id="svTeamBox">
     <summary style="cursor:pointer;font-weight:700">Équipe du service et secteurs</summary>
-    <p class="note">Cochez pour chaque MAR les secteurs où il peut travailler, et ajoutez ses spécificités (ex. « Pédia ») : un secteur qui exige une spécificité (voir Besoins) n'est confié qu'aux MAR qui l'ont. Import possible d'un fichier CSV : <code>MAR;Quotité;Secteurs;Spécificités</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies »).</p>
+    <p class="note"><strong>Répartition par trimestre</strong> (menus T1 à T4) : le secteur où travaille le MAR pendant le trimestre, ou « Volant ». Le planning remplit d'abord chaque secteur avec les MAR qui y sont répartis, puis complète les manques avec les MAR habilités (cases cochées : secteurs où le MAR peut aussi remplacer). « — » : selon les cases cochées seulement. Spécificités (ex. « Pédia ») : un secteur qui exige une spécificité n'est confié qu'aux MAR qui l'ont. Import CSV ou Excel : <code>MAR;Quotité;Secteurs;Spécificités;T1;T2;T3;T4</code> (secteurs séparés par des virgules ou des /, ex. « Viscéral, Endoscopies » ; T1 à T4 facultatifs : un secteur ou « Volant »).</p>
     <div class="row" style="margin-bottom:8px">
       <button class="btn small" id="svAdd">Ajouter un MAR</button>
       <label class="btn ghost small" style="flex-direction:row;color:var(--accent);cursor:pointer">Importer l'équipe (CSV ou Excel)<input type="file" id="svTeamImp" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
@@ -2312,7 +2312,14 @@ function svAbsent(name,di){
   for(const j of [1,2,3,4,5,6,7,8]) if(svKey(nm(j))===N){const x=indispoOn(j,di); if(x) return x.motif}
   return null;
 }
-function svEligible(m,k){const nd=svc().needs[k]||{}; return nd.spec?(m.specs||[]).some(s=>svKey(s)===svKey(nd.spec)):(m.sectors||[]).includes(k)}
+// répartition trimestrielle (m.q[0..3] : secteur du trimestre, « vol » = volant, vide = selon les habilitations cochées)
+// phase 1 : chaque MAR va dans le secteur de son trimestre ; phase 2 : on complète avec les habilitations cochées
+let svQ=-1, svPhase=2;
+const svQuarter=m=>svQ>=0&&m.q?m.q[svQ]||"":"";
+function svEligible(m,k){const nd=svc().needs[k]||{}, q=svQuarter(m);
+  if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k);
+  if(svPhase===1&&q&&q!=="vol") return q===k;
+  return q===k||(m.sectors||[]).includes(k)}
 // Planning d'une suite de semaines (compteurs d'équité depuis le début de l'année ISO de la 1re semaine)
 function svPlan(from,n){
   const v=svc(), team=v.team.filter(m=>m.name), y=isoYear(from), start=isoWeek1(y), weeks=[];
@@ -2358,6 +2365,8 @@ function svPlan(from,n){
       // affectation : à chaque étape, le secteur le plus tendu (réa / endo d'abord) reçoit le MAR le moins polyvalent,
       // pour garder les MAR polyvalents pour les secteurs suivants
       const rest=k=>target(k)-day.assign[k].length;
+      svQ=Math.floor(D.date.getMonth()/3);
+      for(svPhase=1;svPhase<=2;svPhase++)
       for(let guard=0;guard<100;guard++){
         const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k))); if(!open.length) break;
         const prio=k=>["rea","endo"].includes(k)?-1000:0;
@@ -2365,6 +2374,7 @@ function svPlan(from,n){
         const k=open[0], flex=mm=>order.filter(q=>q!==k&&rest(q)>0&&svEligible(mm,q)).length;
         const mm=take(k,x=>flex(x)*100000+sc(k)(x)); put(k,mm);
       }
+      svPhase=2; svQ=-1;
       // 3) consultations de l'après-midi par les MAR du secteur, en gardant au bloc 1 MAR pour 2 salles
       const inCons=new Set(), inConsM=new Set(), consCnt={}; day.consM=inConsM;
       const rt=n=>rate(team.find(x=>x.name===n)||{}), cc=n=>(cnt[n]&&cnt[n].__cons)||0;
@@ -2423,8 +2433,9 @@ function renderSvc(){
   if(!fromEl.value) fromEl.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
   document.getElementById("svUseRea").checked=!!v.useRea; document.getElementById("svUseEndo").checked=!!v.useEndo; document.getElementById("svUseEndo").disabled=!v.useRea;
   // équipe
-  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th><th class="num">Quotité %</th>${SV_SECT.map(x=>`<th class="num" style="font-size:.8em">${x.l}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
+  document.getElementById("svTeam").innerHTML=`<table class="list"><thead><tr><th>MAR</th><th class="num">Quotité %</th>${["T1 (janv.–mars)","T2 (avr.–juin)","T3 (juil.–sept.)","T4 (oct.–déc.)"].map(x=>`<th style="font-size:.8em">Répartition ${x}</th>`).join("")}${SV_SECT.map(x=>`<th class="num" style="font-size:.75em" title="Peut aussi remplacer dans ce secteur">${x.l}</th>`).join("")}<th>Spécificités</th><th></th></tr></thead><tbody>`+
     v.team.map((m,i)=>`<tr><td><input data-sv="name" data-i="${i}" value="${esc(m.name||"")}" style="width:70px"></td><td class="num"><input type="number" data-sv="rate" data-i="${i}" value="${m.rate||100}" min="10" max="100" step="10" style="width:60px"></td>`+
+      [0,1,2,3].map(t=>{const q=(m.q||[])[t]||""; return `<td><select data-sv="q" data-t="${t}" data-i="${i}" style="font-size:.85em">`+[["","—"],...SV_SECT.map(x=>[x.k,x.l]),["vol","Volant"]].map(([k,l])=>`<option value="${k}"${q===k?" selected":""}>${l}</option>`).join("")+`</select></td>`}).join("")+
       SV_SECT.map(x=>`<td class="num"><input type="checkbox" data-sv="sect" data-k="${x.k}" data-i="${i}"${(m.sectors||[]).includes(x.k)?" checked":""}></td>`).join("")+
       `<td><input data-sv="specs" data-i="${i}" value="${esc((m.specs||[]).join(", "))}" placeholder="ex. Pédia" style="width:110px"></td><td><button class="btn small danger" data-svdel="${i}">Retirer</button></td></tr>`).join("")+`</tbody></table>`+
     (v.team.length?"":`<p class="empty">Aucun MAR : ajoutez-les un par un, importez un fichier, ou ajoutez les 5 MAR réa / endo.</p>`);
@@ -2455,6 +2466,7 @@ document.getElementById("tab-service").addEventListener("change",e=>{
   if(t.dataset.sv){const m=v.team[+t.dataset.i]; if(!m) return;
     if(t.dataset.sv==="name") m.name=t.value.trim(); if(t.dataset.sv==="rate") m.rate=Math.min(100,Math.max(10,+t.value||100));
     if(t.dataset.sv==="sect"){m.sectors=(m.sectors||[]).filter(k=>k!==t.dataset.k); if(t.checked) m.sectors.push(t.dataset.k)}
+    if(t.dataset.sv==="q"){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.q[+t.dataset.t]=t.value}
     if(t.dataset.sv==="specs") m.specs=t.value.split(/[,;/]/).map(x=>x.trim()).filter(Boolean);
     save(); renderSvc(); return}
   if(t.dataset.svn){const nd=v.needs[t.dataset.k]; if(t.dataset.svn==="spec") nd.spec=t.value.trim()||undefined; else nd.per=Math.max(1,+t.value||1); save(); renderSvc(); return}
@@ -2477,6 +2489,7 @@ document.getElementById("svTeamImp").onchange=e=>svReadFile(e.target,txt=>{
   svLines(txt).forEach((c,i)=>{ if(i===0&&/mar|nom/i.test(c[0])&&isNaN(+c[1])) return; if(!c[0]) return;
     const sectors=(c[2]||"").split(/[,/+]/).map(svSectFromLabel).filter(Boolean), specs=(c[3]||"").split(/[,/+]/).map(x=>x.trim()).filter(Boolean);
     const m=v.team.find(x=>svKey(x.name)===svKey(c[0])), o={name:c[0],rate:+String(c[1]||"100").replace("%","")||100,sectors,specs};
+    if(c.slice(4,8).some(Boolean)) o.q=[4,5,6,7].map(k=>/^vol/i.test(c[k]||"")?"vol":c[k]?svSectFromLabel(c[k])||"":"");
     if(m){Object.assign(m,o); upd++} else {v.team.push(o); add++}});
   save(); renderSvc(); document.getElementById("svTeamBox").open=true; document.getElementById("svMsg").textContent=`Équipe importée : ${add} MAR ajouté(s), ${upd} mis à jour.`});
 document.getElementById("svXlsx").onclick=async()=>{
