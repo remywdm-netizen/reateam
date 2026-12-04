@@ -210,7 +210,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · salles finies pour les consultations</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · salles jusqu'à 16 h</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -451,7 +451,7 @@ header{position:relative}
 <section id="tab-needs" hidden>
   <div class="panel">
     <h2>Salles et consultations par jour</h2>
-    <p class="note">Pour chaque secteur et chaque jour : nombre de salles (ou de postes) du matin, et en dessous les salles <strong>maintenues l'après-midi</strong> pendant les consultations (vide = aucune). Dans tous les secteurs, les salles se terminent l'après-midi pour permettre les départs en consultation : les consultants sont pris parmi les MAR du secteur, sans MAR en plus. Endoscopie : 1 salle continue jusqu'à 16 h (le lundi : 1 salle + 2 consultations).</p>
+    <p class="note">Pour chaque secteur et chaque jour : nombre de salles (ou de postes) du matin, et en dessous les salles <strong>maintenues l'après-midi</strong> pendant les consultations (vide = aucune). Dans tous les secteurs, les salles se terminent l'après-midi pour permettre les départs en consultation : les consultants sont pris parmi les MAR du secteur, sans MAR en plus. Endoscopie : 1 salle continue jusqu'à 16 h, tenue le lundi (mardi) par le MAR au bloc après sa consultation lib du mardi (jeudi) : le lundi, 2 consultations + 1 salle = 3 MAR. Viscéral : 3 salles jusqu'à 16 h ; ortho : 2 salles jusqu'à 16 h.</p>
     <div class="scroll"><div id="svNeeds"></div></div>
     <label style="flex-direction:row;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="svUseRea"> Réanimation : reprendre le planning réa (R1, R2), prioritaire ; les autres postes sont tenus par des MAR de l'équipe</label>
     <label style="flex-direction:row;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" id="svUseEndo"> Endoscopie : priorité aux 5 MAR du roulement (planning réa / endoscopie), complétée par l'équipe d'endoscopie</label>
@@ -2430,6 +2430,8 @@ function svc(){
   if(!v.endoPM16){v.endoPM16=1; const r=v.needs.endo.roomsPM; if(Array.isArray(r)) v.needs.endo.roomsPM=r.map(x=>x===""?x:Math.max(1,+x))}
   if(!v.pmVisc2&&!v.pmFin2){v.pmVisc2=1; if(!v.needs.visc.roomsPM||!v.needs.visc.roomsPM.some(x=>x!=="")) v.needs.visc.roomsPM=[4,4,4,4,4]}
   if(!v.pmFin2){v.pmFin2=1; v.pmVisc2=1; v.needs.endo.roomsPM=[1,1,1,1,1]; if(v.needs.visc) v.needs.visc.roomsPM=["","","","",""]}   // salles finies pour les consultations (endoscopie : 1 salle)
+  // viscéral : 3 salles jusqu'à 16 h l'après-midi ; ortho : 2 salles jusqu'à 16 h (une fois)
+  if(!v.pmVO2){v.pmVO2=1; if(v.needs.visc) v.needs.visc.roomsPM=[3,3,3,3,3]; if(v.needs.ortho) v.needs.ortho.roomsPM=[2,2,2,2,2]}
   v.cons={...JSON.parse(JSON.stringify(SV_CDEF)),...(v.cons||{})}; if(v.useRea==null) v.useRea=true;
   // priorité à l'organisation réa / endoscopie des 5 MAR du roulement (réglage appliqué une fois)
   if(!v.prio5){v.useEndo=true; v.prio5=1} if(v.useEndo==null) v.useEndo=true;
@@ -2542,7 +2544,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       const isM=c=>svMorning(((v.chours||{})[c.k]||[])[d]);
       // le matin et l'après-midi, le bloc garde 1 MAR pour 2 salles : effectif = besoin + max(consultations du matin, de l'après-midi)
       // effectif = max(bloc du matin + consultations du matin, bloc de l'après-midi + consultations de l'après-midi)
-      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),svNeedPM(k,d)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0)+(k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0))};   // endoscopie : + MAR au bloc l'après-midi (suite de consultation lib)
+      const target=k=>{const cs=SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),Math.max(svNeedPM(k,d),k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0))};   // endoscopie : le bloc lib tient la salle maintenue (jusqu'à 16 h)
       // 2) réa / endoscopie d'abord (compléter le planning réa / endo), puis les secteurs qui ont le moins de MAR possibles
       const order=SV_SECT.map(x=>x.k).sort((a,b)=>(["rea","endo"].includes(b)-["rea","endo"].includes(a))||pool.filter(mm=>svEligible(mm,a)).length-pool.filter(mm=>svEligible(mm,b)).length);
       // affectation : à chaque étape, le secteur le plus tendu (réa / endo d'abord) reçoit le MAR le moins polyvalent,
@@ -2560,8 +2562,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       }
       svPhase=2; svQ=-1;
       // 3) consultations de l'après-midi par les MAR du secteur, en gardant au bloc 1 MAR pour 2 salles
-      const inCons=new Set(day.blocLib), inConsM=new Set(), consCnt={}; day.consM=inConsM;
-      if(day.blocLib.length) day.cons.__bloc=day.blocLib.slice();   // au bloc l'après-midi (affichage : « matin » en endoscopie)
+      const inCons=new Set(), inConsM=new Set(), consCnt={}; day.consM=inConsM;   // (le MAR au bloc lib tient la salle d'endoscopie de l'après-midi)
       if(day.imported.c_endo) day.cons.c_endo.forEach(n=>inCons.add(n));
       const rt=n=>rate(team.find(x=>x.name===n)||{}), cc=n=>(cnt[n]&&cnt[n].__cons)||0;
       const pickCons=(list,k)=>list.filter(n=>!inCons.has(n)&&!inConsM.has(n)).sort((a,b)=>cc(a)/rt(a)-cc(b)/rt(b)||a.localeCompare(b))[0];
@@ -2717,7 +2718,7 @@ function svEtp(y,t){
   const v=svc(), ws=svTriWeeks(y,t), days=ws.flatMap(m=>[0,1,2,3,4].map(i=>addDays(m,i))), N=days.length||1;
   const isMo=(c,d)=>svMorning(((v.chours||{})[c.k]||[])[d]), cn=(c,d)=>(v.cons[c.k]||[])[d]||0;
   const dem=k=>days.reduce((a,dt)=>{const d=dt.getDay()-1, cs=SV_CONS.filter(c=>c.sect===k);
-    return a+Math.max(svNeed(k,d)+cs.filter(c=>isMo(c,d)).reduce((x,c)=>x+cn(c,d),0),svNeedPM(k,d)+cs.filter(c=>!isMo(c,d)).reduce((x,c)=>x+cn(c,d),0)+(k==="endo"&&(d===0||d===1)?1:0))},0)/N;   // endoscopie : bloc après consultation lib le lundi et le mardi après-midi
+    return a+Math.max(svNeed(k,d)+cs.filter(c=>isMo(c,d)).reduce((x,c)=>x+cn(c,d),0),svNeedPM(k,d)+cs.filter(c=>!isMo(c,d)).reduce((x,c)=>x+cn(c,d),0))},0)/N;   // (le bloc après consultation lib tient la salle maintenue de l'endoscopie)
   // taux de présence d'un temps plein : jours présents / (quotité × jours ouvrés), sur l'équipe hors MAR « En dernier »
   let pr=0, th=0; v.team.filter(m=>m.name&&!m.last).forEach(m=>{const r=(+m.rate||100)/100; th+=r*N;
     pr+=days.filter(dt=>!svAbsent(m.name,iso(dt))&&!(m.days&&!m.days[dt.getDay()-1])).length});
