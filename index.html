@@ -202,7 +202,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · réa 3 : viscéral si surnombre</span></h1>
+  <h1>Planning MAR · Réa / Endoscopie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · optimisation : peu de changements</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="annee" aria-selected="false">Vue annuelle</button>
@@ -2673,29 +2673,25 @@ async function svOptimize(y,t){
   const fixed=k=>days.reduce((a,dd)=>a+dd.assign[k].filter(x=>!candSet.has(x)&&!v.team.some(m=>m.name===x&&((m.q||[])[t]==="vol"||m.last))).length,0)/N;
   const def={}; SV_SECT.forEach(x=>def[x.k]=demand(x.k)-fixed(x.k));
   const pres=m=>days.filter(dd=>!dd.absent.some(a=>a.name===m.name)).length/N;
-  // à besoin proche, chaque MAR reste dans son secteur habituel (fichier d'équipe)
-  const own=(m,k)=>(m.sectors||[]).includes(k)||(m.q||[])[t]===k?.6:0;
-  cand.slice().sort((a,b)=>pres(b.m)-pres(a.m)||a.m.name.localeCompare(b.m.name)).forEach(c=>{const k=c.opts.slice().sort((a,b)=>(def[b]+own(c.m,b))-(def[a]+own(c.m,a)))[0]; if(k){setQ(c.m,k); def[k]-=pres(c.m)}});
-  let best=svOptCost(from,n).cost, steps=0, total=cand.reduce((a,c)=>a+c.opts.length,0)*2;
-  // départ moins bon qu'une répartition actuelle complète : on repart de l'actuelle (une répartition avec des « — » est toujours remplacée)
-  if(best>before.cost&&cand.every(c=>c.orig)){cand.forEach(c=>setQ(c.m,c.orig)); best=before.cost}
+  // référence : secteur actuel du MAR, sinon son secteur habituel (fichier d'équipe) ; un changement par rapport à elle est pénalisé
+  const ref=c=>c.orig||(c.m.sectors||[]).find(k=>c.opts.includes(k))||"";
+  const PEN=60, q=m=>(m.q||[])[t]||"";
+  const nChg=()=>cand.filter(c=>ref(c)&&q(c.m)!==ref(c)).length;
+  const costT=()=>svOptCost(from,n).cost+PEN*nChg();
+  // départ : la référence ; un MAR sans référence va dans le secteur qui manque le plus de monde
+  cand.forEach(c=>{if(ref(c)){setQ(c.m,ref(c)); def[ref(c)]-=pres(c.m)}});
+  cand.filter(c=>!ref(c)).sort((a,b)=>pres(b.m)-pres(a.m)||a.m.name.localeCompare(b.m.name)).forEach(c=>{const k=c.opts.slice().sort((a,b)=>def[b]-def[a])[0]; if(k){setQ(c.m,k); def[k]-=pres(c.m)}});
+  let best=costT(), steps=0, total=cand.reduce((a,c)=>a+c.opts.length,0)*2;
   try{
+    // amélioration : un changement de secteur n'est retenu que s'il réduit nettement les manques (pénalité par MAR déplacé)
     for(let pass=0;pass<2;pass++){let improved=false;
-      for(const c of cand){let cur=(c.m.q||[])[t]||"";
-        for(const o of c.opts){ if(o===cur) continue; setQ(c.m,o); const x=svOptCost(from,n).cost; steps++;
+      for(const c of cand){let cur=q(c.m);
+        for(const o of c.opts){ if(o===cur) continue; setQ(c.m,o); const x=costT(); steps++;
           if(x<best){improved=true; best=x; cur=o} else setQ(c.m,cur);
           if(steps%4===0){prog.textContent=`Recherche… ${Math.min(99,Math.round(steps/total*100))} %`; await new Promise(r=>setTimeout(r,0))}}}
       if(!improved) break}
-    // dernière passe : remettre chaque MAR dans son secteur habituel (seul ou par échange) si cela ne dégrade rien
-    const home=(m,k)=>(m.sectors||[]).includes(k), q=m=>(m.q||[])[t]||"";
-    for(const a of cand){ if(home(a.m,q(a.m))) continue;
-      const tryIt=f=>{const sa=q(a.m), saved=cand.map(c=>q(c.m)); f(); const x=svOptCost(from,n).cost; if(x<=best){best=x; return true} cand.forEach((c,i)=>setQ(c.m,saved[i])); return false};
-      let done=false;
-      for(const b of cand){ if(b===a||!home(a.m,q(b.m))||!home(b.m,q(a.m))) continue; const qa=q(a.m), qb=q(b.m); if(tryIt(()=>{setQ(a.m,qb); setQ(b.m,qa)})){done=true; break}}
-      if(!done) for(const k of (a.m.sectors||[]).filter(k=>a.opts.includes(k))) if(tryIt(()=>setQ(a.m,k))) break;
-      await new Promise(r=>setTimeout(r,0))}
     const after=svOptCost(from,n);
-    return {y,t,before,after,cnt0,cnt1:svCounts(t),changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||""})).filter(c=>c.from!==c.to)};
+    return {y,t,before,after,cnt0,cnt1:svCounts(t),changes:cand.map(c=>({name:c.m.name,from:c.orig,to:(c.m.q||[])[t]||"",real:!!ref(c)&&((c.m.q||[])[t]||"")!==ref(c),habit:(c.m.sectors||[]).find(k=>c.opts.includes(k))||""})).filter(c=>c.from!==c.to)};
   }finally{ cand.forEach(c=>{if(c.origArr) c.m.q=c.origArr; else delete c.m.q}) }   // rien n'est modifié avant « Appliquer »
 }
 const qLabel=q=>q==="vol"?"Volant":q==="reabloc"?"Réa / bloc":q?svSectLabel(q):"—";
@@ -2707,7 +2703,7 @@ document.getElementById("optRun").onclick=async e=>{const [y,t]=document.getElem
       <tr><td>Alertes (secteurs ou consultations non couverts)</td><td class="num">${B.alerts}</td><td class="num"><strong>${A.alerts}</strong></td></tr>
       <tr><td>Jours des MAR « En dernier »</td><td class="num">${B.last}</td><td class="num"><strong>${A.last}</strong></td></tr>
       ${sect.map(x=>{const c0=r.cnt0[x.k]||0, c1=r.cnt1[x.k]||0; return `<tr><td><strong>${x.l}</strong> : MAR répartis <small class="note">(MAR par jour en moyenne)</small></td><td class="num">${c0} <small class="note">(${B.per[x.k]||0})</small></td><td class="num"><strong${c1!==c0?' style="color:var(--accent)"':""}>${c1}</strong> <small class="note">(${A.per[x.k]||0})</small></td></tr>`}).join("")}</tbody></table>`+
-      (r.changes.length?`<table class="list" style="width:auto;margin-top:10px"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th></tr></thead><tbody>${r.changes.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer ces nombres de MAR</button>`
+      (r.changes.length?`<p class="note" style="margin-top:10px">${r.changes.filter(c=>c.real).length} changement(s) de secteur (en rouge) ; les autres MAR sont seulement placés dans leur secteur habituel.</p><table class="list" style="width:auto"><thead><tr><th>MAR</th><th>Répartition actuelle</th><th>Proposée</th><th>Secteur habituel</th></tr></thead><tbody>${r.changes.map(c=>`<tr${c.real?' style="background:#fde2e0"':""}><td><strong>${esc(c.name)}</strong></td><td>${qLabel(c.from)}</td><td><strong>${qLabel(c.to)}</strong></td><td class="note">${c.habit?svSectLabel(c.habit):"—"}</td></tr>`).join("")}</tbody></table><button class="btn" id="optApply" style="margin-top:10px">Appliquer ces nombres de MAR</button>`
         :`<p class="note">La répartition actuelle est déjà la meilleure trouvée pour ce trimestre.</p>`);
   }catch(err){prog.textContent="Erreur pendant l'optimisation."}
   e.target.disabled=false};
