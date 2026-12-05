@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · consultation maternité</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · gardes affichées</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1707,6 +1707,10 @@ function trameFill(W){
 const trameFirstRow=4, trameLastRow=45;
 function trameLabel(r,c){const x=TRAME.cells[r+","+c];return x&&x.v}
 function trameEditable(r,c){return r>=7&&!trameLabel(r,c)&&!(r===4&&c===1)}
+// gardes d'un jour (grille des gardes) : réa, anesthésie, 8h-18h
+const gardeOf=di=>(state.gardes||{})[di]||{};
+const noGardes=(from,n)=>{for(let i=0;i<n*7;i++){const g=gardeOf(iso(addDays(from,i))); if(g.rea||g.anes) return false} return true};
+const GARDE_HINT=`<p class="note" style="color:var(--crit);font-weight:700">Aucune garde enregistrée sur cette période : réimportez la grille des gardes (Équipe et absences › Indisponibilités › Importer un fichier) pour afficher G (garde réa), G2 (garde anesthésie), 18 et RG.</p>`;
 // cases de la trame correspondant à un poste non pourvu (MAR manquant au bloc / au poste, ou consultation non couverte)
 function trameMissing(sw){const miss=new Set(); if(!sw) return miss; const v=svc();
   sw.days.forEach((day,d)=>{ if(day.noRep||day.holiday) return; const b=2+4*d, consM=day.consM instanceof Set?day.consM:new Set(day.consM||[]), inCons=new Set(Object.values(day.cons).flat().filter(n=>!consM.has(n)));
@@ -1741,7 +1745,7 @@ function trameHTML(from,n,SV,extra){
     }
     html+=`</tbody></table></div></div>`;
   }
-  return TRAME_LEGEND+html;
+  return TRAME_LEGEND+(noGardes(from,n)?GARDE_HINT:"")+html;
 }
 function renderTrame(){
   const fi=document.getElementById("trFrom"); if(!fi.value) fi.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
@@ -2841,6 +2845,7 @@ function renderSvc(){
     SV_CONS.filter(c=>wk.days.some((dd,d)=>dd.cons[c.k].length||(v.cons[c.k]||[])[d])).map(c=>`<tr><th scope="row">${c.l} </th>${wk.days.map((dd,d)=>{const need=(v.cons[c.k]||[])[d]||0, l=dd.cons[c.k], h=((v.chours||{})[c.k]||[])[d];
       return `<td${!dd.imported[c.k]&&l.length<need?' style="background:#fde2e0"':""}>${need&&!dd.imported[c.k]?`<small style="color:var(--muted)">${esc(h||"ap-m")}</small><br>`:""}${l.map((n,ix)=>esc(n)+((dd.libC||[]).includes(n)||(dd.libImp||[]).includes(n)?" <small>(lib)</small>":"")+libMark(iso(dd.date),c.k,svSlotId(d,ix,Math.max(need,l.length)))).join(", ")||(need&&!dd.imported[c.k]?"—":"")}</td>`}).join("")}</tr>`).join("")+
     `<tr><th scope="row">Absents</th>${wk.days.map(dd=>`<td>${dd.absent.map(x=>`${esc(x.name)} <small>(${esc(x.motif)})</small>`).join(", ")}</td>`).join("")}</tr>`+
+    [["rea","Garde réa (G)"],["anes","Garde anesthésie (G2)"],["h18","8h-18h"]].map(([k,l])=>`<tr><th scope="row">${l}</th>${wk.days.map(dd=>`<td>${esc(gardeOf(iso(dd.date))[k]||"")}</td>`).join("")}</tr>`).join("")+
     `<tr><th scope="row">Non placés <small class="note">(ni absents ni affectés)</small></th>${wk.days.map(dd=>`<td>${dd.free.map(esc).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Alertes</th>${wk.days.map(dd=>`<td style="color:var(--crit)">${dd.alerts.map(esc).join("<br>")}</td>`).join("")}</tr>`+
     `</tbody></table></div></div>`).join("");
@@ -3205,8 +3210,9 @@ function renderTri(){
       const k=Object.keys(d.assign).find(k=>d.assign[k].includes(n)), cons=SV_CONS.find(c=>(d.cons[c.k]||[]).includes(n));
       if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
       return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
+  h+=[["rea","Garde réa"],["anes","Garde anesth."]].map(([k,l])=>`<tr><th scope="row">${l}</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="font-size:.62rem">${esc(gardeOf(iso(x.d.date))[k]||"")}</td>`).join("")}</tr>`).join("");
   h+=`<tr><th scope="row" style="color:var(--crit)">Alertes</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="color:var(--crit);font-weight:700" title="${esc(x.d.alerts.join(" ; "))}">${x.d.alerts.length||""}</td>`).join("")}</tr></tbody></table>`;
-  out.innerHTML=h;
+  out.innerHTML=(noGardes(ws[0],ws.length)?GARDE_HINT:"")+h;
 }
 document.getElementById("triSel").onchange=renderTri;
 document.getElementById("triPrint").onclick=()=>window.print();
