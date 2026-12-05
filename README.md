@@ -38,6 +38,8 @@ Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de to
 
 **Alertes du planning réa** (Détails réanimation) : dans la vue annuelle, un clic sur le nombre d'alertes critiques d'une semaine ouvre le nouveau sous-onglet **Semaines et alertes** sur cette semaine (planning réa / endo jour par jour, alertes et propositions à appliquer). Ce sous-onglet est aussi accessible directement.
 
+**Consultation lib confiée à un MAR d'endoscopie du service** (Détails réanimation › Semaines et alertes) : quand une consultation lib du roulement est impossible ou à déplacer, le site propose aussi un MAR de l'équipe du service réparti en endoscopie ce trimestre (ni roulement, ni LC, ni BP), présent le jour de la consultation et le jour du bloc qui suit, et pas déjà pris pour une autre consultation lib la même semaine (à égalité, celui qui en a eu le moins). Bouton « Appliquer : nom » ; il assure la consultation lib puis le bloc de l'après-midi (lundi ou mardi suivant), ce qui est repris dans le planning du service ; « Annuler » pour revenir en arrière.
+
 **Vue Trimestre** : un clic sur le nombre d'alertes d'un jour affiche sous la grille le détail (alertes, MAR non placés, absents) et un bouton pour ouvrir la semaine dans le service complet.
 
 **Absences dans la vue Trimestre** : cases grises avec une lettre selon le type, et légende : ca congé, tp temps partiel / non travaillé, f formation, r récupération, rg repos de garde (code RG de la grille, ou commentaire « Repos de garde »), · autre absence (maladie…). Motif exact au survol. Récupération et repos de garde sont aussi comptés séparément dans le temps de travail (colonnes « Récup. » et « Repos de garde »).
