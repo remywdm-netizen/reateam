@@ -262,7 +262,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · h de jour / sem.</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · volants pour les trous</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2705,12 +2705,12 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&reaOK(mm,k)&&!(svPhase===1&&(overQ(mm)||mm.last))); if(!c.length) return null;   // BP (« en dernier ») jamais en phase 1, quelle que soit sa répartition
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
-        // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), sans répartition, autres secteurs, volants
+        // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), volants, sans répartition, MAR d'autres secteurs
         const nr=x=>{const q=svQuarter(x);
           if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:2;
           if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
           if(k==="endo"&&(x.sectors||[]).includes("endo")&&!x.noEndo) return 1;
-          return !q?2:q==="vol"?4:3};
+          return q==="vol"?2:!q?3:4};
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
         // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
         // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
