@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · trame = planning généré</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · trame et postes non pourvus</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -407,11 +407,12 @@ header{position:relative}
     <label>Semaine du<input type="date" id="svFrom"></label>
     <label>Nombre de semaines<select id="svWeeks"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>13</option><option>26</option><option>52</option></select></label>
     <label>Trimestre<select id="svTri"><option value="">—</option></select></label>
+    <label>Affichage<select id="svView"><option value="trame">Trame (format Excel)</option><option value="table">Tableau par secteur</option></select></label>
     <button class="btn" id="svGen" style="margin-top:18px" title="Calcule et enregistre le planning du service pour la période affichée ; il ne change plus ensuite, même si les absences changent, jusqu'à la prochaine génération">Générer le planning</button>
     <button class="btn ghost" id="svGenClear" style="margin-top:18px" title="Retire le planning généré de la période affichée (retour à l'aperçu calculé)">Effacer</button>
     <button class="btn ghost" id="svXlsx" style="margin-top:18px">Exporter en Excel (trame)</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités de chacun. La réanimation et l'endoscopie sont organisées en priorité selon le planning réa / endoscopie des 5 MAR du roulement (R1, R2 ; le 3e poste de réa est tenu par un MAR de l'équipe ; hors réa, ces MAR sont en endoscopie, y compris à partir d'avril) ; s'il y manque un MAR, un MAR habilité de l'équipe le remplace. Chaque secteur reçoit 1 MAR pour 2 salles (nombre de salles réglable par jour), plus les MAR qui font ses consultations l'après-midi : ils sont au bloc le matin, et le bloc garde toujours 1 MAR pour 2 salles l'après-midi. Les MAR non affectés sont indiqués comme disponibles. Indisponibilités, équipe, salles et consultations : onglet « Équipe et absences ».</p>
+  <p class="note" style="margin:-6px 0 12px">Planning de tout le service, à la journée, selon les indisponibilités et la répartition par trimestre. Réa et endoscopie d'abord (roulement réa / bloc, LC, volants) ; chaque secteur reçoit 1 MAR pour 2 salles ; les consultants sont pris parmi les MAR du secteur (les salles se terminent l'après-midi, sauf celles maintenues) ; les volants complètent les postes non pourvus. Affichage au format de la trame Excel (cases modifiables à la main) ou en tableau. Indisponibilités, équipe, salles et consultations : onglet « Équipe et absences ».</p>
   <p class="note" id="svMsg" role="status" style="color:var(--accent);font-weight:700"></p>
   <div id="svOut"></div>
 
@@ -1697,25 +1698,32 @@ function trameFill(W){
 const trameFirstRow=4, trameLastRow=45;
 function trameLabel(r,c){const x=TRAME.cells[r+","+c];return x&&x.v}
 function trameEditable(r,c){return r>=7&&!trameLabel(r,c)&&!(r===4&&c===1)}
-function renderTrame(){
-  const fi=document.getElementById("trFrom"); if(!fi.value) fi.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
-  const from=mondayOf(parse(fi.value)), n=+document.getElementById("trWeeks").value;
+// cases de la trame correspondant à un poste non pourvu (MAR manquant au bloc / au poste, ou consultation non couverte)
+function trameMissing(sw){const miss=new Set(); if(!sw) return miss; const v=svc();
+  sw.days.forEach((day,d)=>{ if(day.noRep||day.holiday) return; const b=2+4*d, consM=day.consM instanceof Set?day.consM:new Set(day.consM||[]), inCons=new Set(Object.values(day.cons).flat().filter(n=>!consM.has(n)));
+    SV_SECT.forEach(x=>{const slots=x.rows.flatMap(r=>[[r,0],[r,1]]), A=day.assign[x.k]||[];
+      [[0,A.filter(n=>!consM.has(n)).length,svNeed(x.k,d)],[2,A.filter(n=>!inCons.has(n)).length,svNeedPM(x.k,d)]].forEach(([off,have,need])=>{for(let i=have;i<Math.min(need,slots.length);i++) miss.add(slots[i][0]+","+(b+off+slots[i][1]))})});
+    SV_CONS.forEach(c=>{const need=(v.cons[c.k]||[])[d]||0, l=day.cons[c.k]||[]; if(l.length<need&&!(day.imported||{})[c.k]) miss.add(c.row+","+(b+(svMorning(((v.chours||{})[c.k]||[])[d])?0:2)))})});
+  return miss}
+const TRAME_LEGEND=`<p class="legend" style="margin:0 0 10px"><span style="background:#f8c9c5;color:#7a1d14;font-weight:700">non pourvu</span> poste non pourvu (MAR manquant au bloc ou au poste, consultation non couverte) <span style="background:#fff;border:1px solid var(--line);color:#0b3c8c;font-weight:700">AB</span> calculé par le planning <span style="background:#fff;border:1px solid var(--line);color:#7a2a22;font-style:italic">AB</span> modifié à la main (clic dans une case pour la modifier)</p>`;
+// grille de la trame (une table par semaine) ; SV = planning du service des mêmes semaines
+function trameHTML(from,n,SV,extra){
   const covered=new Set(), span={};
   TRAME.merges.forEach(([r1,c1,r2,c2])=>{span[r1+","+c1]=[r2-r1+1,c2-c1+1]; for(let r=r1;r<=r2;r++) for(let c=c1;c<=c2;c++) if(r!==r1||c!==c1) covered.add(r+","+c)});
   const cols=Object.keys(TRAME.widths).map(Number).sort((a,b)=>a-b);
-  let html=""; const SV=trameSv(from,n);
+  let html="";
   for(let i=0;i<n;i++){
-    const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), sw=SV&&SV[i], pre=tramePre(W,sw), ed=state.trame[mi]||{};
-    const tag=sw?(sw.days.every(d=>d.noRep)?` <span class="chip">service non calculé (répartition non faite)</span>`:sw.gen?` <span class="chip" style="background:#dff1e6">planning du service généré le ${fmtLong.format(new Date(sw.gen))}</span>`:` <span class="chip">planning du service : aperçu</span>`):"";
-    html+=`<div class="trame-wk"><h3>Semaine n° ${isoWeek(W.monday)} · du ${fmtLong.format(W.monday)}${tag}</h3><div class="scroll"><table class="trame" data-week="${mi}"><colgroup>`+
+    const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), sw=SV&&SV[i], pre=tramePre(W,sw), ed=state.trame[mi]||{}, miss=trameMissing(sw);
+    const tag=extra?extra(sw):sw?(sw.days.every(d=>d.noRep)?` <span class="chip">service non calculé (répartition non faite)</span>`:sw.gen?` <span class="chip" style="background:#dff1e6">planning du service généré le ${fmtLong.format(new Date(sw.gen))}</span>`:` <span class="chip">planning du service : aperçu</span>`):"";
+    html+=`<div class="trame-wk panel" style="padding:10px"><h3 style="margin:0 0 8px">Semaine n° ${isoWeek(W.monday)} · du ${fmtLong.format(W.monday)}${tag}</h3><div class="scroll"><table class="trame" data-week="${mi}"><colgroup>`+
       cols.map(c=>`<col style="width:${Math.round(TRAME.widths[c]*8+6)}px">`).join("")+`</colgroup><tbody>`;
     for(let r=trameFirstRow;r<=trameLastRow;r++){
       html+="<tr>";
       for(const c of cols){
         const k=r+","+c; if(covered.has(k)) continue;
         const x=TRAME.cells[k]||{}, sp=span[k]||[1,1], lbl=k==="4,1"?pre[k]:trameLabel(r,c);
-        const val=lbl||(k in ed?ed[k]:pre[k]||""), cls=lbl?"lbl":(k in ed?"edit":pre[k]?"pre":"");
-        const attrs=(sp[0]>1?` rowspan="${sp[0]}"`:"")+(sp[1]>1?` colspan="${sp[1]}"`:"")+(x.bg?` style="background:#${x.bg}"`:"")+
+        const val=lbl||(k in ed?ed[k]:pre[k]||""), cls=lbl?"lbl":(k in ed?"edit":pre[k]?"pre":""), ko=!lbl&&!val&&miss.has(k);
+        const attrs=(sp[0]>1?` rowspan="${sp[0]}"`:"")+(sp[1]>1?` colspan="${sp[1]}"`:"")+(ko?` style="background:#f8c9c5" title="Poste non pourvu"`:x.bg?` style="background:#${x.bg}"`:"")+
           (trameEditable(r,c)?` contenteditable="true" data-k="${k}"`:"")+(cls?` class="${cls}"`:"")+(val?` title="${esc(val)}"`:"");
         html+=`<td${attrs}>${esc(val)}</td>`;
       }
@@ -1723,11 +1731,16 @@ function renderTrame(){
     }
     html+=`</tbody></table></div></div>`;
   }
-  document.getElementById("trOut").innerHTML=html;
+  return TRAME_LEGEND+html;
+}
+function renderTrame(){
+  const fi=document.getElementById("trFrom"); if(!fi.value) fi.value=iso(mondayOf(new Date()<parse(state.start)?parse(state.start):new Date()));
+  const from=mondayOf(parse(fi.value)), n=+document.getElementById("trWeeks").value;
+  document.getElementById("trOut").innerHTML=trameHTML(from,n,trameSv(from,n));
 }
 // Saisie dans une case : enregistrée si elle diffère du pré-remplissage
-document.getElementById("trOut").addEventListener("focusout",e=>{
-  const td=e.target.closest("td[data-k]"); if(!td) return;
+document.querySelector("main").addEventListener("focusout",e=>{
+  const td=e.target.closest("table.trame td[data-k]"); if(!td) return;
   const mi=td.closest("table").dataset.week, k=td.dataset.k, v=td.textContent.trim();
   const pre=tramePre(buildWeek(parse(mi)),(trameSv(parse(mi),1)||[])[0])[k]||"";
   state.trame[mi]=state.trame[mi]||{};
@@ -1735,7 +1748,7 @@ document.getElementById("trOut").addEventListener("focusout",e=>{
   if(!Object.keys(state.trame[mi]).length) delete state.trame[mi];
   save(); td.className=v===pre?(pre?"pre":""):"edit"; td.title=v;
 });
-document.getElementById("trOut").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest("td[data-k]")){e.preventDefault();e.target.blur()}});
+document.querySelector("main").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest("table.trame td[data-k]")){e.preventDefault();e.target.blur()}});
 ["trFrom","trWeeks"].forEach(id=>document.getElementById(id).onchange=renderTrame);
 document.getElementById("trPrint").onclick=()=>window.print();
 // Export Excel : une feuille par semaine, construite sur la mise en page de la trame
@@ -2794,6 +2807,10 @@ function renderSvc(){
   const from=mondayOf(parse(fromEl.value)), n=+document.getElementById("svWeeks").value, weeks=svWeeks(from,n);
   const badge=wk=>iso(addDays(wk.monday,4))<iso(new Date())&&wk.gen?` <span class="chip" style="background:#e3e6e8" title="Journées passées : plus recalculées (corrections à la main possibles dans Consult. libérales)">Passé · figé</span>`:wk.gen?` <span class="chip" style="background:#dff1e6">Généré le ${fmtLong.format(new Date(wk.gen))}</span>${wk.stale?' <span class="chip" style="background:#fde2e0" title="Des absences ont changé depuis la génération">Absences modifiées : à régénérer</span>':""}`:` <span class="chip">Aperçu (non généré)</span>`;
   const noRep=wk=>wk.days.every(d=>d.noRep), triOf=wk=>"T"+(Math.floor(addDays(wk.monday,3).getMonth()/3)+1);
+  let view="trame"; try{view=localStorage.getItem("planning-mar-svview")||"trame"}catch(e){} document.getElementById("svView").value=view;
+  if(view==="trame"){out.innerHTML=trameHTML(from,n,weeks,wk=>noRep(wk)?` <span class="chip">répartition du ${triOf(wk)} non faite : réa / endo seulement</span>`:badge(wk));
+    const nA0=weeks.reduce((a,wk)=>a+wk.days.reduce((b,dd)=>b+dd.alerts.length,0),0);
+    document.getElementById("svMsg").textContent=nA0?`${nA0} alerte(s) sur la période (secteurs ou consultations non couverts).`:"Tous les secteurs et consultations sont couverts sur la période."; return}
   out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe ou Répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}${dd.holiday?' <small style="color:var(--crit)">férié</small>':""}</th>`).join("")}</tr></thead><tbody>`+
     SV_SECT.filter(x=>v.needs[x.k].rooms.some(Number)||wk.days.some(dd=>dd.assign[x.k].length)).map(x=>`<tr><th scope="row">${x.l}</th>${wk.days.map((dd,d)=>{const a=dd.assign[x.k], nb=svNeed(x.k,d), cm=dd.consM||new Set(), am=a.filter(n=>!Object.values(dd.cons).flat().includes(n)||cm.has(n)), mo=a.filter(n=>!cm.has(n)), short=dd.imported[x.k]?a.length<nb:(a.filter(n=>!cm.has(n)).length<nb||a.filter(n=>cm.has(n)||!Object.values(dd.cons).flat().includes(n)).length<svNeedPM(x.k,d));
       const rp=svRoomsPM(x.k,d), ra=v.needs[x.k].rooms[d]||0, rpSet=((v.needs[x.k].roomsPM||[])[d]??"")!=="";
@@ -2837,6 +2854,7 @@ document.getElementById("svTri").onchange=e=>{if(!e.target.value) return; const 
   document.getElementById("svFrom").value=iso(ws[0]); wSel.value=String(ws.length); renderSvc();
   document.getElementById("svMsg").textContent=`T${t+1} ${y} : ${ws.length} semaines, du ${fmtLong.format(ws[0])} au ${fmtLong.format(addDays(ws[ws.length-1],4))}. Cliquez « Générer le planning » pour le générer.`};
 ["svFrom","svWeeks"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{if(e.isTrusted) document.getElementById("svTri").value=""}));
+document.getElementById("svView").onchange=e=>{try{localStorage.setItem("planning-mar-svview",e.target.value)}catch(_){} renderSvc()};
 document.getElementById("svGen").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value;
   const G=(state.svGen||{}).weeks||{}, already=[...Array(n)].filter((_,i)=>G[iso(addDays(from,7*i))]).length;
   if(already&&!confirm(`${already} semaine(s) de cette période ont déjà un planning généré : les remplacer ?`)) return;
