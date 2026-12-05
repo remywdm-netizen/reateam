@@ -263,7 +263,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · lib par MAR d'endo</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · réa → planning général</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2955,6 +2955,11 @@ function svWeeks(from,n){
   const today=iso(new Date()); let froze=false;
   live.forEach(wk=>{const k=iso(wk.monday); if(!G[k]&&iso(addDays(wk.monday,4))<today&&!wk.days.some(d=>d.noRep)){
     G[k]={at:new Date().toISOString(),auto:1,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib}))}; froze=true}});
+  // modifications du planning réa / endo (échanges, consultations lib confiées…) faites après la génération : la semaine
+  // (non passée) est mise à jour automatiquement ; les absences seules ne la changent pas
+  live.forEach(wk=>{const k=iso(wk.monday), g=G[k]; if(!g||iso(addDays(wk.monday,4))<today||wk.days.some(d=>d.noRep)) return;
+    const rs=reaSig(wk.monday); if(g.rs==null){g.rs=rs; froze=true; return}
+    if(g.rs!==rs){G[k]={at:new Date().toISOString(),rs,reaUpd:1,days:wk.days.map(svSnap)}; froze=true}});
   if(froze) setTimeout(save,0);
   return live.map(wk=>{const g=G[iso(wk.monday)]; if(!g) return wk;
     const days=g.days.map((x,i)=>({...x,date:addDays(wk.monday,i),di:iso(addDays(wk.monday,i)),consM:new Set(x.consM||[])}));
@@ -2962,11 +2967,16 @@ function svWeeks(from,n){
     const sig=ds=>ds.map(d=>d.absent.map(a=>a.name).sort().join(",")).join("|"), stale=sig(days)!==sig(wk.days);
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
+const svSnap=d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
+// empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
+function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
+  return JSON.stringify([W.days.map(D=>[1,2,3,4,5,6,7,8].map(j=>{const c=D.cell[j]; return (c.plan||"")+"/"+(c.replacedBy||"")+"/"+(c.afr||"")+"/"+(c.elib||"")}).join(",")),
+    (state.elib||[]).filter(e=>(e.date>=iso(monday)&&e.date<=end)||(e.blocDate>=iso(monday)&&e.blocDate<=end)).map(e=>e.id+e.mar)])}
 function svGenerate(from,n){
   state.svGen=state.svGen||{weeks:{}}; const at=new Date().toISOString();
   const today=iso(new Date());
   svPlan(from,n).forEach(wk=>{if(iso(addDays(wk.monday,4))<today&&state.svGen.weeks[iso(wk.monday)]) return;   // passé : figé
-    state.svGen.weeks[iso(wk.monday)]={at,days:wk.days.map(d=>({assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib}))}});
+    state.svGen.weeks[iso(wk.monday)]={at,rs:wk.days.some(d=>d.noRep)?null:reaSig(wk.monday),days:wk.days.map(svSnap)}});
   save();
 }
 // trimestre : semaines dont le jeudi tombe dans le trimestre (T1 = janvier à mars…)
