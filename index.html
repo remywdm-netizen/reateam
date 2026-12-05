@@ -210,6 +210,20 @@ header{position:relative}
   #tab-annee .list{font-size:7.5pt;width:auto} #tab-annee .list td,#tab-annee .list th{padding:2px 8px}
   #tab-annee .list .chip{display:none}
   #tab-annee .print-legend{display:block!important;font-size:6.5pt;margin-top:2mm;color:#333}
+  /* vue trimestre : le trimestre sur une page A4 paysage, avec les couleurs */
+  body.print-tri header{display:none}
+  body.print-tri main{max-width:none;padding:0;margin:0}
+  body.print-tri #tab-tri>.note,body.print-tri #triDetail{display:none!important}
+  body.print-tri #tab-tri .print-title{display:block!important;margin:0 0 2mm;font-size:12pt}
+  body.print-tri #tab-tri .scroll{overflow:visible}
+  body.print-tri #triLegend{font-size:6.5pt;margin:0 0 1.5mm;gap:4px}
+  body.print-tri .tri{width:100%;table-layout:fixed;font-size:6pt}
+  body.print-tri .tri th,body.print-tri .tri td{min-width:0;height:4.2mm;padding:0;line-height:1.1;overflow:hidden}
+  body.print-tri .tri thead th{font-size:5pt}
+  body.print-tri .tri tbody th{position:static;padding:0 2px;font-size:6pt;width:19mm;white-space:nowrap}
+  body.print-tri .tri thead tr th:first-child{width:19mm}
+  body.print-tri .tri small{display:none}
+  body.print-tri .tri td,body.print-tri .tri th,body.print-tri #triLegend span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @page{size:A4 landscape;margin:8mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -246,7 +260,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · NO NP NS partout</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · temps de travail</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -354,6 +368,7 @@ header{position:relative}
     <button class="btn ghost" id="triPrint" style="margin-top:18px">Imprimer</button>
   </div>
   <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; case grise = absent (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
+  <h2 class="print-title" id="triTitle" style="display:none"></h2>
   <div class="legend" id="triLegend"></div>
   <div class="scroll"><div id="triOut"></div></div>
 </section>
@@ -390,6 +405,16 @@ header{position:relative}
     <p class="note">Vus en consultation ; opérés au bloc (reçus compris, hors patients à donner) ; donnés ; reçus ; à donner (MAR absent le jour du bloc, pas encore donnés).</p>
     <div class="row"><label>Trimestre<select id="lbTri2"></select></label></div>
     <div class="scroll"><div id="lbCpt2"></div></div>
+  </div>
+</section>
+<section id="tab-heures" hidden>
+  <div class="panel">
+    <h2>Temps de travail par MAR</h2>
+    <p class="note">Journée travaillée = <strong>8 h</strong> (placé ou présent, « 18 » compris) ; garde (G réa, G2 anesthésie, semaine, week-end ou férié) = <strong>24 h</strong> (le jour de garde n'est pas compté en plus) ;
+      récupération / repos de garde = <strong>0 h</strong>, compté comme jour dû ; congés, formation, temps partiel, jours non travaillés, maladie et autres absences = <strong>hors décompte</strong>.
+      « Jours dus » = jours ouvrés hors décompte ; « h / sem. » = heures ÷ (jours dus ÷ 5). Seuls les trimestres dont la répartition est faite sont comptés ; les gardes viennent de la grille importée.</p>
+    <div class="row"><label>Période<select id="hrPer"></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button></div>
+    <div class="scroll"><div id="hrOut"></div></div>
   </div>
 </section>
 <section id="tab-secteur" hidden>
@@ -2492,7 +2517,7 @@ function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect
 let planView="mar";
 // onglets à sous-onglets : Planning, Réa, Équipe et absences
 // 4 onglets : Planning (service), Équipe et absences (toute la saisie), Paramètres, Détails réanimation (roulement réa / endo)
-const SUBTABS={planning:[["service","Service complet"],["tri","Trimestre"],["secteur","Par secteur"],["lib","Consult. libérales"],["libcpt","Patients libéraux"],["trame","Trame (Excel)"]],
+const SUBTABS={planning:[["service","Service complet"],["tri","Trimestre"],["secteur","Par secteur"],["lib","Consult. libérales"],["libcpt","Patients libéraux"],["heures","Temps de travail"]],
   rea:[["annee","Vue annuelle"],["prat","Par praticien"],["cons","Consultations"]],
   equipe:[["ind","Indisponibilités"],["team","Équipe"],["needs","Salles et consultations"],["rep","Répartition"],["desir","Desiderata réa"]]};
 const subSel={planning:"service",rea:"annee",equipe:"ind"};
@@ -2517,6 +2542,7 @@ function showTab(t,sub){
   if(sec==="tri") renderTri();
   if(sec==="lib") renderLib();
   if(sec==="libcpt"){const ts=document.getElementById("lbTri2"); triOptions(ts); const [y,t]=ts.value.split("-").map(Number); libDayCache={}; document.getElementById("lbCpt2").innerHTML=libCountHTML(y,t)}
+  if(sec==="heures") renderHeures();
   if(sec==="desir"){fillSelects(); renderDesirs()}
   if(sec==="params"){renderParams(); cloudInfo(); renderHoli()}
   document.querySelectorAll("main>section").forEach(x=>x.hidden=x.id!=="tab-"+sec);
@@ -2672,7 +2698,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       // réa : un MAR du viscéral n'est pris que si le viscéral est en surnombre ce jour-là (sinon volant)
       const viscSur=()=>pool.filter(mm=>svQuarter(mm)==="visc").length-Math.max(0,rest("visc"));
       const reaOK=(mm,k)=>k!=="rea"||svQuarter(mm)!=="visc"||mm.onlyRea||viscSur()>0;
-      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&reaOK(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
+      const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&reaOK(mm,k)&&!(svPhase===1&&(overQ(mm)||mm.last))); if(!c.length) return null;   // BP (« en dernier ») jamais en phase 1, quelle que soit sa répartition
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
         // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), sans répartition, autres secteurs, volants
@@ -3130,6 +3156,53 @@ function libCountRows(y,t){const ws=svTriWeeks(y,t), R=libCount(iso(ws[0]),iso(a
   names.forEach(n=>Object.keys(T).forEach(k=>T[k]+=R[n][k])); return {R,names,T}}
 function libCountHTML(y,t){const {R,names,T}=libCountRows(y,t), row=(n,x,b)=>`<tr${b?' style="font-weight:700"':""}><td>${esc(n)}</td>${["vus","op","donnes","recus","adonner"].map(k=>`<td class="num"${k==="adonner"&&x[k]?' style="color:var(--crit)"':""}>${x[k]}</td>`).join("")}</tr>`;
   return names.length?`<table class="list" style="width:auto"><thead><tr><th>MAR</th><th class="num">Vus en consultation</th><th class="num">Opérés au bloc</th><th class="num">Donnés</th><th class="num">Reçus</th><th class="num">À donner</th></tr></thead><tbody>${names.map(n=>row(n,R[n])).join("")}${row("Total",T,1)}</tbody></table>`:`<p class="empty">Aucun patient libéral sur le T${t+1} ${y}.</p>`}
+/* ---------- Temps de travail par MAR ---------- */
+// journée = 8 h, garde = 24 h (remplace la journée), récupération = 0 h (jour dû), congés / formation / temps partiel / autres absences : hors décompte
+const HR_DAY=8, HR_GARDE=24;
+function hrRows(per){
+  const v=svc(), [ys,ts]=per.split("-"), y=+ys, t=ts==="A"?-1:+ts, qs=t>=0?[t]:[0,1,2,3], done=qs.filter(q=>svRepDone(q)), R={}, K=n=>svKey(n);
+  const names=v.team.map(m=>m.name).filter(Boolean);
+  names.forEach(n=>R[K(n)]={name:n,jours:0,gardes:0,gWe:0,recup:0,conge:0,form:0,tp:0,autre:0});
+  const gOf=(di)=>{const g=gardeOf(di); return [g.rea,g.anes].filter(Boolean).flatMap(x=>String(x).split("/")).map(x=>K(x.trim())).filter(Boolean)};
+  for(const q of done){const ws=svTriWeeks(y,q); if(!ws.length) continue;
+    const weeks=svWeeks(ws[0],ws.length);
+    weeks.forEach(w=>{w.days.forEach(d=>{const gs=new Set(gOf(d.di));
+      if(d.noRep) return;
+      Object.values(R).forEach(r=>{const k=K(r.name);
+        if(gs.has(k)){r.gardes++; if(d.holiday) r.gWe++; return}
+        if(d.holiday) return;
+        const a=(d.absent||[]).find(x=>K(x.name)===k);
+        if(!a){r.jours++; return}
+        const mo=a.motif||"";
+        if(/R[ée]cup|repos/i.test(mo)) r.recup++; else if(/Cong|Vacances|VA/i.test(mo)) r.conge++; else if(/Formation/i.test(mo)) r.form++;
+        else if(/Temps partiel|Non travaill/i.test(mo)) r.tp++; else if(/Garde/i.test(mo)) r.gardes++; else r.autre++})});
+      // week-end : gardes seulement
+      for(const o of [5,6]){const di=iso(addDays(w.monday,o)); gOf(di).forEach(k=>{if(R[k]){R[k].gardes++; R[k].gWe++}})}});
+  }
+  const rows=Object.values(R).map(r=>{const h=r.jours*HR_DAY+r.gardes*HR_GARDE, dus=r.jours+r.recup+(r.gardes-r.gWe); return {...r,h,dus,hs:dus?h/(dus/5):0}}).sort((a,b)=>a.name.localeCompare(b.name));
+  return {rows,done,qs,y};
+}
+function renderHeures(){
+  const sel=document.getElementById("hrPer"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), now=new Date();
+  sel.innerHTML=[y0-1,y0,y0+1].map(y=>`<optgroup label="${y}"><option value="${y}-A">Année ${y}</option>${[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`).join("")}</optgroup>`).join("");
+  sel.value=cur||`${now.getFullYear()}-${Math.floor(now.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=0;
+  const out=document.getElementById("hrOut"), v=svc();
+  if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe (Équipe et absences › Équipe).</p>`; return}
+  const {rows,done,qs,y}=hrRows(sel.value);
+  if(!done.length){out.innerHTML=`<p class="empty">Répartition de secteur non faite pour cette période : planning non calculé (Équipe et absences › Répartition).</p>`; return}
+  const miss=qs.filter(q=>!done.includes(q)), f1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
+  const T=rows.reduce((a,r)=>{["jours","gardes","recup","conge","form","tp","autre","h","dus"].forEach(k=>a[k]=(a[k]||0)+r[k]); return a},{});
+  const td=x=>`<td class="num">${x||""}</td>`;
+  out.innerHTML=(miss.length?`<p class="note">Non comptés (répartition non faite) : ${miss.map(q=>"T"+(q+1)).join(", ")} ${y}.</p>`:"")+(noGardes(svTriWeeks(y,done[0])[0],13)?GARDE_HINT:"")+
+    `<table><thead><tr><th>MAR</th><th>Journées</th><th>Gardes</th><th>dont week-end / férié</th><th>Récup.</th><th>Heures</th><th>Jours dus</th><th>h / sem.</th><th>Congés</th><th>Formation</th><th>Temps partiel / non travaillé</th><th>Autres absences</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td>${esc(r.name)}</td>${td(r.jours)}${td(r.gardes)}${td(r.gWe)}${td(r.recup)}<td class="num"><strong>${r.h||""}</strong></td>${td(r.dus)}<td class="num">${f1(r.hs)}</td>${td(r.conge)}${td(r.form)}${td(r.tp)}${td(r.autre)}</tr>`).join("")+
+    `<tr style="font-weight:700"><td>Total</td>${td(T.jours)}${td(T.gardes)}<td></td>${td(T.recup)}${td(T.h)}${td(T.dus)}<td></td>${td(T.conge)}${td(T.form)}${td(T.tp)}${td(T.autre)}</tr></tbody></table>`;
+}
+document.getElementById("hrPer").onchange=renderHeures;
+document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), {rows}=hrRows(sel.value);
+  const L=[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Heures","Jours dus","h / semaine","Congés","Formation","Temps partiel / non travaillé","Autres absences"].join(";"),
+    ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.h,r.dus,(Math.round(r.hs*10)/10).toString().replace(".",","),r.conge,r.form,r.tp,r.autre].join(";"))];
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+L.join("\n")],{type:"text/csv"})); a.download=`temps-de-travail-${sel.value.replace("-A","-annee").replace(/-(\d)$/,(m,t)=>"-T"+(+t+1))}.csv`; a.click()};
 function triOptions(sel){const y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=sel.value, now=new Date();
   sel.innerHTML=[y0-1,y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
   sel.value=cur||`${now.getFullYear()}-${Math.floor(now.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=4}
@@ -3240,7 +3313,9 @@ function renderTri(){
   out.innerHTML=(noGardes(ws[0],ws.length)?GARDE_HINT:"")+h;
 }
 document.getElementById("triSel").onchange=renderTri;
-document.getElementById("triPrint").onclick=()=>window.print();
+document.getElementById("triPrint").onclick=()=>{const s=document.getElementById("triSel"), t=document.getElementById("triTitle"); if(t) t.textContent="Planning du service · "+(s.options[s.selectedIndex]||{}).text;
+  document.body.classList.add("print-tri"); window.print()};
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-tri"));
 let triDays={};
 document.getElementById("triOut").onclick=e=>{const a=e.target.closest("[data-tral]");
   if(a){const di=a.dataset.tral, d=triDays[di], box=document.getElementById("triDetail"); if(!d||!box) return;
