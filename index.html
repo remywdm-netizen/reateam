@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · trame et postes non pourvus</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · gardes, 18 h et RG dans la trame</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -645,7 +645,7 @@ function load(){
   if(!state||!state.start){state={start:DEFAULT_START,names:{...DEFAULT_NAMES},indispos:[]}}
   // Mise en place du planning au 4 janvier 2027 : appliquée une fois aux navigateurs qui avaient une autre date
   if(!state.startInit){state.start=DEFAULT_START; state.startInit=DEFAULT_START}
-  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
+  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
 }
 const rotJ=n=>[1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===String(n||"").trim().toUpperCase());
 function migrateInd(){const v=state.svc; if(!v||!v.ind) return; v.ind=v.ind.filter(x=>{const j=rotJ(x.who); if(!j) return true;
@@ -1669,6 +1669,15 @@ function trameFill(W){
   put(4,1,"SEMAINE n° "+isoWeek(W.monday));
   for(let d=0;d<7;d++) put(5,2+4*d,fmtDM.format(addDays(W.monday,d)));
   put(45,18,nm(rawRows(W.monday).first));   // référent « REA 1 » : le MAR en 1re semaine de réa
+  // gardes (grille des gardes) : en semaine lignes GARDE REA / GARDE ANESTH et sorties de garde (garde de la veille) ;
+  // le week-end, colonnes « GARDE réa » / « GARDE anesth » du samedi et du dimanche
+  const GD=state.gardes||{};
+  for(let d=0;d<7;d++){const dt=addDays(W.monday,d), g=GD[iso(dt)]||{}, pv=GD[iso(addDays(dt,-1))]||{}, b=2+4*d;
+    // 8h-18h (code 18) ; sorties de garde : repos de garde (RG) du jour, rangés selon la garde de la veille (G → réa, G2 → anesth.)
+    const rg=(g.rg||"").split("/").filter(Boolean), inP=(n,k)=>(pv[k]||"").split("/").includes(n);
+    const sr=rg.length?rg.filter(n=>!inP(n,"anes")):(pv.rea||"").split("/").filter(Boolean), sa=rg.length?rg.filter(n=>inP(n,"anes")):(pv.anes||"").split("/").filter(Boolean);
+    if(d<5){put(35,b,g.rea); put(36,b,g.anes); put(37,b,g.h18); put(38,b,sr.join("/")); put(39,b,sa.join("/"))}
+    else{put(7,d===5?22:26,g.rea); put(7,d===5?24:28,g.anes)}}
   W.days.forEach((D,d)=>{
     const b=2+4*d, C=D.cell;
     // Réanimation et endoscopies : matin dans les colonnes M, après-midi dans les colonnes AM
@@ -2202,6 +2211,9 @@ function importIndispos(text){
     m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:null};
   const who=v=>{v=(v||"").trim().replace(/^"|"$/g,"").toUpperCase(); return [1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===v)};
   let add=0,dup=0,sadd=0,rem=0; const err=[], first=[], G=gridImport; gridImport=null;
+  // gardes de la grille : remplacent celles de la même période
+  if(G&&G.gardes){state.gardes=state.gardes||{}; Object.keys(state.gardes).forEach(k=>{if(k>=G.gfrom&&k<=G.gto) delete state.gardes[k]});
+    Object.entries(G.gardes).forEach(([k,x])=>state.gardes[k]={rea:x.rea.join("/"),anes:x.anes.join("/"),h18:x.h18.join("/"),rg:x.rg.join("/")})}
   if(G){const old=x=>x.src==="grid"&&x.from>=G.from&&x.from<=G.to, n0=state.indispos.length+svc().ind.length;
     state.indispos=state.indispos.filter(x=>!old(x)); svc().ind=svc().ind.filter(x=>!old(x)); rem=n0-state.indispos.length-svc().ind.length}
   const tag=G?{src:"grid"}:{};
@@ -2218,7 +2230,7 @@ function importIndispos(text){
     if(firstReaHits(j,from,to).length) first.push(`${nm(j)} (${fmt.format(parse(from))})`);
   });
   add+=sadd; save(); renderIndispo(); renderPlanning(); if(typeof renderSvc==="function") renderSvc();
-  return (G?`Grille annuelle lue (${fmtLong.format(parse(G.from))} → ${fmtLong.format(parse(G.to))}) : `+(rem?`${rem} indisponibilité(s) d'un import précédent remplacée(s) ; `:""):"")+`${add} indisponibilité${add>1?"s":""} ajoutée${add>1?"s":""}`+(dup?`, ${dup} déjà présente${dup>1?"s":""}`:"")+(err.length?`, ${err.length} ligne${err.length>1?"s":""} ignorée${err.length>1?"s":""} (date invalide : ${err.join(", ")})`:"")+"."+
+  return (G?`Grille annuelle lue (${fmtLong.format(parse(G.from))} → ${fmtLong.format(parse(G.to))}) : ${G.gardes?Object.keys(G.gardes).length+" jour(s) de garde enregistrés ; ":""}`+(rem?`${rem} indisponibilité(s) d'un import précédent remplacée(s) ; `:""):"")+`${add} indisponibilité${add>1?"s":""} ajoutée${add>1?"s":""}`+(dup?`, ${dup} déjà présente${dup>1?"s":""}`:"")+(err.length?`, ${err.length} ligne${err.length>1?"s":""} ignorée${err.length>1?"s":""} (date invalide : ${err.join(", ")})`:"")+"."+
     (first.length?` En 1re semaine de réa : ${first.slice(0,12).join(", ")}${first.length>12?` et ${first.length-12} autre(s)`:""}. Le planning réa est figé : rien n'est échangé automatiquement (échange manuel dans la Vue annuelle si besoin).`:"");
 }
 // Lecture d'un fichier d'import : CSV tel quel, ou Excel (.xlsx) converti en lignes « ; » (toutes les feuilles ;
@@ -2257,17 +2269,21 @@ function gridToRows(ws,val){
   if(mo<0||!yr) return null;
   const start=new Date(yr,mo,+val(head.getCell(c0).value)), ncol=ws.columnCount;
   const dayOf=c=>addDays(start,c-c0);
-  const rows=[]; let from="9999", to="0000";
+  const rows=[], gardes={}; let from="9999", to="0000", g0="9999", g1="0000";
   ws.eachRow({includeEmpty:false},(row,r)=>{ if(r<=hr) return; const who=val(row.getCell(1).value); if(!who||who.length>12) return;
     let cur=null;
     const flush=()=>{if(cur){rows.push([who,iso(cur.a),iso(cur.b),cur.m[0],cur.m[1]].join(";")); cur=null}};
-    for(let c=c0;c<=ncol;c++){const D=dayOf(c), g=D.getDay(); if(g===0||g===6) continue;   // week-ends ignorés
+    for(let c=c0;c<=ncol;c++){const D=dayOf(c), g=D.getDay();
+      // gardes : G = garde réa, G2 = garde anesthésie (week-ends compris)
+      {const di0=iso(D), cd=val(row.getCell(c).value).toUpperCase(); if(di0<g0) g0=di0; if(di0>g1) g1=di0;
+        if(["G","G2","18","RG"].includes(cd)){const x=gardes[di0]=gardes[di0]||{rea:[],anes:[],h18:[],rg:[]}; (cd==="G"?x.rea:cd==="G2"?x.anes:cd==="18"?x.h18:x.rg).push(who)}}
+      if(g===0||g===6) continue;   // absences : week-ends ignorés
       const di=iso(D); if(di<from) from=di; if(di>to) to=di;
       const code=val(row.getCell(c).value).toUpperCase(), m=GRID_CODES[code];
       if(cur&&m&&cur.code===code){cur.b=D; continue}
       flush(); if(m) cur={code,m,a:D,b:D}}
     flush()});
-  return {from,to,text:"MAR;Du;Au;Motif;Commentaire\n"+rows.join("\n")};
+  return {from,to,gardes,gfrom:g0,gto:g1,text:"MAR;Du;Au;Motif;Commentaire\n"+rows.join("\n")};
 }
 document.getElementById("iImport").onchange=async e=>{const f=e.target.files[0]; if(!f) return; const msg=document.getElementById("iImpMsg");
   try{msg.textContent="Lecture du fichier…"; msg.textContent=importIndispos(await readTableText(f))}
@@ -2455,7 +2471,7 @@ document.getElementById("impFile").onchange=e=>{const f=e.target.files[0]; if(!f
   r.readAsText(f); e.target.value="";};
 document.getElementById("resetBtn").onclick=()=>{ if(!confirm((cloudUrl()?"Attention : le stockage en ligne est actif, la réinitialisation sera partagée avec tous les postes.\n\n":"")+"Supprimer toutes les indisponibilités, tous les remplacements et tous les échanges de réa, et remettre les paramètres par défaut ?")) return;
   try{localStorage.removeItem(STORE)}catch(e){} state=null; load(); load2();};
-function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
+function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
 
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
