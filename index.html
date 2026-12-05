@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · secteur avant volants</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · temps partiels sans plafond</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2614,7 +2614,9 @@ function svPlan(from,n,fast){
 function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « from » seulement (simulations)
   const v=svCur, team=v.team.filter(m=>m.name), y=isoYear(from), start=fast?from:isoWeek1(y), weeks=[];
   const cnt={}, tot={}; team.forEach(m=>{cnt[m.name]={}; tot[m.name]=0});
-  const rate=m=>Math.max(.2,(+m.rate||100)/100);
+  // temps partiels : leurs jours non travaillés sont saisis dans les indisponibilités ; présents, ils sont placés comme les autres
+  // (pas de plafond de jours ni de pondération par la quotité dans le planning ; la quotité ne sert qu'au calcul des ETP)
+  const rate=m=>1;
   // quotité : un MAR à temps partiel n'est pris au-delà de sa part de jours (depuis le début de l'année) qu'à défaut d'autre MAR
   const worked={}; let nDays=0;
   const libBloc={};   // date → MAR au bloc l'après-midi (suite de leur consultation lib de la semaine précédente)
