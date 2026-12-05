@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · BP en maternité si besoin</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · non placés avant BP</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2679,7 +2679,12 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
           if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
           if(k==="endo"&&(x.sectors||[]).includes("endo")&&!x.noEndo) return 1;
           return !q?2:q==="vol"?4:3};
-        c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
+        c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
+        // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
+        // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
+        if(x.last&&svPhase===2&&k!=="__any"){const nd=(v.needs[k]||{}), hard=m=>!m.last&&(!m.onlyRea||k==="rea")&&!(m.noEndo&&k==="endo")&&(!nd.spec||(m.specs||[]).some(z=>svKey(z)===svKey(nd.spec)));
+          const alt=pool.filter(hard).sort((a,b)=>score(a)-score(b)||a.name.localeCompare(b.name))[0]; if(alt) x=alt}
+        pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
       const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
       // (répartition « Réa / bloc » : hors réa, le MAR va dans le bloc choisi pour le trimestre, sinon en endoscopie)
