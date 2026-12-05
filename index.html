@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · gardes affichées</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · note personnel insuffisant</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1711,6 +1711,15 @@ function trameEditable(r,c){return r>=7&&!trameLabel(r,c)&&!(r===4&&c===1)}
 const gardeOf=di=>(state.gardes||{})[di]||{};
 const noGardes=(from,n)=>{for(let i=0;i<n*7;i++){const g=gardeOf(iso(addDays(from,i))); if(g.rea||g.anes) return false} return true};
 const GARDE_HINT=`<p class="note" style="color:var(--crit);font-weight:700">Aucune garde enregistrée sur cette période : réimportez la grille des gardes (Équipe et absences › Indisponibilités › Importer un fichier) pour afficher G (garde réa), G2 (garde anesthésie), 18 et RG.</p>`;
+// note d'information sous le planning : personnel insuffisant, avec le détail jour par jour
+function shortNote(weeks){
+  const days=weeks.flatMap(w=>w.days).filter(d=>!d.noRep&&!d.holiday&&d.alerts.length); if(!days.length) return `<div class="panel" style="border-left:4px solid var(--ok,#2f7d4a)"><h3 style="margin:0">Effectif suffisant</h3><p class="note" style="margin:4px 0 0">Tous les postes et consultations sont pourvus sur la période.</p></div>`;
+  const all=days.flatMap(d=>d.alerts), nPost=all.filter(a=>/MAR (le matin|l'après-midi) pour/.test(a)).reduce((a,t)=>{const m=t.match(/: (\d+) MAR .* \((\d+) nécessaires\)/); return a+(m?(+m[2]-+m[1]):1)},0), nCons=all.filter(a=>/non couverte/.test(a)).length;
+  const bySect={}; all.forEach(a=>{const k=a.split(" : ")[0]; bySect[k]=(bySect[k]||0)+1});
+  return `<div class="panel" style="border-left:4px solid var(--crit)"><h3 style="margin:0 0 6px">Information : personnel insuffisant</h3>
+    <p class="note" style="margin:0 0 8px"><strong>${days.length}</strong> jour(s) concerné(s) · <strong>${nPost}</strong> MAR manquant(s) au bloc ou aux postes · <strong>${nCons}</strong> consultation(s) non couverte(s). Par secteur : ${Object.entries(bySect).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} (${n})`).join(", ")}.</p>
+    <table class="list" style="width:auto"><thead><tr><th>Jour</th><th>Détail</th><th>MAR non placés ce jour</th></tr></thead><tbody>${days.map(d=>`<tr><td style="white-space:nowrap"><strong>${DAYS[d.date.getDay()-1]}</strong> ${fmt.format(d.date)}</td><td>${d.alerts.map(esc).join("<br>")}</td><td class="note">${(d.free||[]).map(esc).join(", ")||"aucun"}</td></tr>`).join("")}</tbody></table>
+    <p class="note" style="margin:6px 0 0">Pistes : un volant ou un MAR non placé peut compléter ; sinon, renfort extérieur ou fermeture de salle (Équipe et absences › Salles et consultations).</p></div>`}
 // cases de la trame correspondant à un poste non pourvu (MAR manquant au bloc / au poste, ou consultation non couverte)
 function trameMissing(sw){const miss=new Set(); if(!sw) return miss; const v=svc();
   sw.days.forEach((day,d)=>{ if(day.noRep||day.holiday) return; const b=2+4*d, consM=day.consM instanceof Set?day.consM:new Set(day.consM||[]), inCons=new Set(Object.values(day.cons).flat().filter(n=>!consM.has(n)));
@@ -2835,7 +2844,7 @@ function renderSvc(){
   const badge=wk=>iso(addDays(wk.monday,4))<iso(new Date())&&wk.gen?` <span class="chip" style="background:#e3e6e8" title="Journées passées : plus recalculées (corrections à la main possibles dans Consult. libérales)">Passé · figé</span>`:wk.gen?` <span class="chip" style="background:#dff1e6">Généré le ${fmtLong.format(new Date(wk.gen))}</span>${wk.stale?' <span class="chip" style="background:#fde2e0" title="Des absences ont changé depuis la génération">Absences modifiées : à régénérer</span>':""}`:` <span class="chip">Aperçu (non généré)</span>`;
   const noRep=wk=>wk.days.every(d=>d.noRep), triOf=wk=>"T"+(Math.floor(addDays(wk.monday,3).getMonth()/3)+1);
   let view="trame"; try{view=localStorage.getItem("planning-mar-svview")||"trame"}catch(e){} document.getElementById("svView").value=view;
-  if(view==="trame"){out.innerHTML=trameHTML(from,n,weeks,wk=>noRep(wk)?` <span class="chip">répartition du ${triOf(wk)} non faite : réa / endo seulement</span>`:badge(wk));
+  if(view==="trame"){out.innerHTML=trameHTML(from,n,weeks,wk=>noRep(wk)?` <span class="chip">répartition du ${triOf(wk)} non faite : réa / endo seulement</span>`:badge(wk))+shortNote(weeks);
     const nA0=weeks.reduce((a,wk)=>a+wk.days.reduce((b,dd)=>b+dd.alerts.length,0),0);
     document.getElementById("svMsg").textContent=nA0?`${nA0} alerte(s) sur la période (secteurs ou consultations non couverts).`:"Tous les secteurs et consultations sont couverts sur la période."; return}
   out.innerHTML=weeks.map(wk=>noRep(wk)?`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}</h3><p class="empty">Répartition de secteur du ${triOf(wk)} non faite : planning non calculé. Faites-la dans Équipe et absences › Équipe ou Répartition (menus ${triOf(wk)}, nombres de MAR ou « Optimiser les nombres »).</p></div>`:`<div class="panel"><h3 style="margin:0 0 8px">Semaine ${isoWeek(wk.monday)} · du ${fmtLong.format(wk.monday)}${badge(wk)}${wk.days.some(d=>d.noRep)?' <span class="chip">en partie hors répartition</span>':""}</h3><div class="scroll"><table class="list"><thead><tr><th></th>${wk.days.map(dd=>`<th>${DAYS[dd.date.getDay()-1]} ${fmt.format(dd.date)}${dd.holiday?' <small style="color:var(--crit)">férié</small>':""}</th>`).join("")}</tr></thead><tbody>`+
@@ -2848,7 +2857,7 @@ function renderSvc(){
     [["rea","Garde réa (G)"],["anes","Garde anesthésie (G2)"],["h18","8h-18h"]].map(([k,l])=>`<tr><th scope="row">${l}</th>${wk.days.map(dd=>`<td>${esc(gardeOf(iso(dd.date))[k]||"")}</td>`).join("")}</tr>`).join("")+
     `<tr><th scope="row">Non placés <small class="note">(ni absents ni affectés)</small></th>${wk.days.map(dd=>`<td>${dd.free.map(esc).join(", ")}</td>`).join("")}</tr>`+
     `<tr><th scope="row">Alertes</th>${wk.days.map(dd=>`<td style="color:var(--crit)">${dd.alerts.map(esc).join("<br>")}</td>`).join("")}</tr>`+
-    `</tbody></table></div></div>`).join("");
+    `</tbody></table></div></div>`).join("")+shortNote(weeks);
   const nA=weeks.reduce((a,wk)=>a+wk.days.reduce((b,dd)=>b+dd.alerts.length,0),0);
   document.getElementById("svMsg").textContent=nA?`${nA} alerte(s) sur la période (secteurs ou consultations non couverts).`:"Tous les secteurs et consultations sont couverts sur la période.";
 }
