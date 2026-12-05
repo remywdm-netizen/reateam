@@ -242,7 +242,7 @@ header{position:relative}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
   .tri td.ab{background:#c9cfd2;color:#fff}
-  .tab-cg,.tab-tp,.tab-fo,.tab-rc,.tab-rg,.tab-au{background:#8f9aa0!important;color:#fff;font-weight:700}
+  .tab-cg,.tab-tp,.tab-fo,.tab-rc,.tab-rg,.tab-au{background:#8f9aa0!important;color:#fff;font-weight:700;letter-spacing:-.5px}
   .rcp,.tri th.rcp,.tri td.rcp{background:#9be3a6!important;color:#0d4a1a}
   .tri .s-rea{background:#f4c7c2}.tri .s-endo{background:#d8ecd9}.tri .s-visc{background:#dbe6f7}.tri .s-ortho{background:#f7e6c8}
   .tri .s-orl{background:#e8dcf3}.tri .s-radio{background:#f3dbe8}.tri .s-mater{background:#d6f0ee}.tri .s-pedia{background:#fff2b8}
@@ -263,7 +263,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · récup / repos de garde</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · ca / tp / rg</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -370,7 +370,7 @@ header{position:relative}
     <label>Trimestre<select id="triSel"></select></label>
     <button class="btn ghost" id="triPrint" style="margin-top:18px">Imprimer</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; absences en gris avec une lettre selon le type : c congé, t temps partiel / non travaillé, f formation, r récupération, g repos de garde, · autre (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
+  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; absences en gris avec une lettre selon le type : ca congé, tp temps partiel / non travaillé, f formation, r récupération, rg repos de garde, · autre (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
   <h2 class="print-title" id="triTitle" style="display:none"></h2>
   <div class="legend" id="triLegend"></div>
   <div class="scroll"><div id="triOut"></div></div>
@@ -3324,7 +3324,7 @@ document.getElementById("hSave").onclick=()=>{const rd=id=>document.getElementBy
 // Vue trimestrielle du service entier
 const TRI_L={rea:"R",endo:"E",visc:"V",ortho:"O",orl:"L",radio:"C",mater:"M",pedia:"P"};
 // absences de la vue trimestre : une couleur et une lettre par type
-const TRI_ABS=[{k:"cg",c:"c",l:"Congé",re:/Cong|Vacances|^VA$/i},{k:"tp",c:"t",l:"Temps partiel / non travaillé",re:/Temps partiel|Non travaill/i},{k:"fo",c:"f",l:"Formation",re:/Formation/i},{k:"rg",c:"g",l:"Repos de garde",re:/^RG$|repos de garde/i},{k:"rc",c:"r",l:"Récupération",re:/R[ée]cup|repos/i},{k:"au",c:"·",l:"Autre absence (maladie…)",re:/./}];
+const TRI_ABS=[{k:"cg",c:"ca",l:"Congé",re:/Cong|Vacances|^VA$/i},{k:"tp",c:"tp",l:"Temps partiel / non travaillé",re:/Temps partiel|Non travaill/i},{k:"fo",c:"f",l:"Formation",re:/Formation/i},{k:"rg",c:"rg",l:"Repos de garde",re:/^RG$|repos de garde/i},{k:"rc",c:"r",l:"Récupération",re:/R[ée]cup|repos/i},{k:"au",c:"·",l:"Autre absence (maladie…)",re:/./}];
 const triAbs=m=>TRI_ABS.find(x=>x.re.test(m||""))||TRI_ABS[TRI_ABS.length-1];
 // repos de garde : code RG de la grille (gardes du jour) ou indisponibilité dont le commentaire est « Repos de garde »
 function isRG(name,di){const k=svKey(name), g=gardeOf(di); if(String(g.rg||"").split("/").some(x=>svKey(x.trim())===k)) return true;
