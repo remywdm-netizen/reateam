@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 4 déc. · consultations libérales</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · trame = planning généré</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1703,10 +1703,11 @@ function renderTrame(){
   const covered=new Set(), span={};
   TRAME.merges.forEach(([r1,c1,r2,c2])=>{span[r1+","+c1]=[r2-r1+1,c2-c1+1]; for(let r=r1;r<=r2;r++) for(let c=c1;c<=c2;c++) if(r!==r1||c!==c1) covered.add(r+","+c)});
   const cols=Object.keys(TRAME.widths).map(Number).sort((a,b)=>a-b);
-  let html="";
+  let html=""; const SV=trameSv(from,n);
   for(let i=0;i<n;i++){
-    const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), pre=trameFill(W), ed=state.trame[mi]||{};
-    html+=`<div class="trame-wk"><h3>Semaine n° ${isoWeek(W.monday)} · du ${fmtLong.format(W.monday)}</h3><div class="scroll"><table class="trame" data-week="${mi}"><colgroup>`+
+    const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), sw=SV&&SV[i], pre=tramePre(W,sw), ed=state.trame[mi]||{};
+    const tag=sw?(sw.days.every(d=>d.noRep)?` <span class="chip">service non calculé (répartition non faite)</span>`:sw.gen?` <span class="chip" style="background:#dff1e6">planning du service généré le ${fmtLong.format(new Date(sw.gen))}</span>`:` <span class="chip">planning du service : aperçu</span>`):"";
+    html+=`<div class="trame-wk"><h3>Semaine n° ${isoWeek(W.monday)} · du ${fmtLong.format(W.monday)}${tag}</h3><div class="scroll"><table class="trame" data-week="${mi}"><colgroup>`+
       cols.map(c=>`<col style="width:${Math.round(TRAME.widths[c]*8+6)}px">`).join("")+`</colgroup><tbody>`;
     for(let r=trameFirstRow;r<=trameLastRow;r++){
       html+="<tr>";
@@ -1728,7 +1729,7 @@ function renderTrame(){
 document.getElementById("trOut").addEventListener("focusout",e=>{
   const td=e.target.closest("td[data-k]"); if(!td) return;
   const mi=td.closest("table").dataset.week, k=td.dataset.k, v=td.textContent.trim();
-  const pre=trameFill(buildWeek(parse(mi)))[k]||"";
+  const pre=tramePre(buildWeek(parse(mi)),(trameSv(parse(mi),1)||[])[0])[k]||"";
   state.trame[mi]=state.trame[mi]||{};
   if(v===pre) delete state.trame[mi][k]; else state.trame[mi][k]=v;
   if(!Object.keys(state.trame[mi]).length) delete state.trame[mi];
@@ -1765,10 +1766,12 @@ document.getElementById("trXlsx").onclick=async()=>{
     if(!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
     const wb=new ExcelJS.Workbook();
     const from=mondayOf(parse(document.getElementById("trFrom").value||state.start)), n=+document.getElementById("trWeeks").value;
+    const SV=trameSv(from,n);
     for(let i=0;i<n;i++){
-      const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), vals={...trameFill(W),...(state.trame[mi]||{})};
+      const W=buildWeek(addDays(from,7*i)), mi=iso(W.monday), vals=trameValues(W,SV&&SV[i]);
       trameSheet(wb,"S"+isoWeek(W.monday)+" "+W.monday.getFullYear(),vals);
     }
+    if((state.lib||[]).length){const ws=wb.addWorksheet("Patients libéraux"); libExportRows().forEach(r=>ws.addRow(r)); ws.getRow(1).font={bold:true}; ws.columns.forEach(c=>c.width=18)}
     const buf=await wb.xlsx.writeBuffer();
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
     a.download=`planning-service-S${isoWeek(from)}${n>1?"-S"+isoWeek(addDays(from,7*(n-1))):""}.xlsx`; a.click();
@@ -2748,14 +2751,18 @@ function svFill(wk){
   return f;
 }
 // Valeurs de trame d'une semaine : réa / endo + service s'il y a une équipe
-function trameValues(W,svWeek){
+function trameValues(W,svWeek){return {...tramePre(W,svWeek),...(state.trame[iso(W.monday)]||{})}}
+// planning du service d'une suite de semaines pour la trame (null s'il n'y a pas d'équipe)
+const trameSv=(from,n)=>{try{return svc().team.length?svWeeks(from,n):null}catch(e){return null}};
+// pré-remplissage de la trame : réa / endo + planning du service (version générée s'il existe), sans les saisies à la main
+function tramePre(W,svWeek){
   const vals={...trameFill(W)};
   if(svWeek&&!svWeek.days.every(d=>d.noRep)){
     // la trame du service remplace la réa, l'endoscopie, la consultation d'endoscopie et les absents de la trame réa / endo
     const drop=[10,11,17,18,26,32,33,34].concat(svc().useEndo?[]:[40]);
     Object.keys(vals).forEach(k=>{if(drop.includes(+k.split(",")[0])) delete vals[k]});
     const sf=svFill(svWeek); f40(vals,sf); Object.assign(vals,sf)}
-  return {...vals,...(state.trame[iso(W.monday)]||{})};
+  return vals;
   function f40(a,b){Object.keys(b).filter(k=>k.startsWith("40,")).forEach(k=>{if(a[k]) b[k]=a[k]+" ; "+b[k]}); return false}
 }
 function renderSvc(){
