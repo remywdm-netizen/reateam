@@ -223,7 +223,7 @@ header{position:relative}
   body.print-tri .tri tbody th{position:static;padding:0 2px;font-size:6pt;width:19mm;white-space:nowrap}
   body.print-tri .tri thead tr th:first-child{width:19mm}
   body.print-tri .tri small{display:none}
-  body.print-tri .tri td,body.print-tri .tri th,body.print-tri #triLegend span,body.print-tri .rcp{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-tri .tri td,body.print-tri .tri th,body.print-tri #triLegend span,body.print-tri .rcp,body.print-tri [class*="tab-"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @page{size:A4 landscape;margin:8mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -242,6 +242,8 @@ header{position:relative}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
   .tri td.ab{background:#c9cfd2;color:#fff}
+  .tab-cg{background:#5f6b70!important;color:#fff}.tab-tp{background:#b9c1c5!important;color:#2b3437}.tab-fo{background:#3f6fa3!important;color:#fff}
+  .tab-rc{background:#c27a2c!important;color:#fff}.tab-au{background:#8c5a5a!important;color:#fff}
   .rcp,.tri th.rcp,.tri td.rcp{background:#9be3a6!important;color:#0d4a1a}
   .tri .s-rea{background:#f4c7c2}.tri .s-endo{background:#d8ecd9}.tri .s-visc{background:#dbe6f7}.tri .s-ortho{background:#f7e6c8}
   .tri .s-orl{background:#e8dcf3}.tri .s-radio{background:#f3dbe8}.tri .s-mater{background:#d6f0ee}.tri .s-pedia{background:#fff2b8}
@@ -262,7 +264,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · alertes réa cliquables</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · légende absences trimestre</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -369,7 +371,7 @@ header{position:relative}
     <label>Trimestre<select id="triSel"></select></label>
     <button class="btn ghost" id="triPrint" style="margin-top:18px">Imprimer</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; case grise = absent (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
+  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; absences en couleur selon le type : c congé, t temps partiel / non travaillé, f formation, r récupération / repos de garde, · autre (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
   <h2 class="print-title" id="triTitle" style="display:none"></h2>
   <div class="legend" id="triLegend"></div>
   <div class="scroll"><div id="triOut"></div></div>
@@ -3321,12 +3323,15 @@ document.getElementById("hSave").onclick=()=>{const rd=id=>document.getElementBy
   state.holi={add:rd("hAdd"),del:rd("hDel")}; save(); renderHoli()};
 // Vue trimestrielle du service entier
 const TRI_L={rea:"R",endo:"E",visc:"V",ortho:"O",orl:"L",radio:"C",mater:"M",pedia:"P"};
+// absences de la vue trimestre : une couleur et une lettre par type
+const TRI_ABS=[{k:"cg",c:"c",l:"Congé",re:/Cong|Vacances|^VA$/i},{k:"tp",c:"t",l:"Temps partiel / non travaillé",re:/Temps partiel|Non travaill/i},{k:"fo",c:"f",l:"Formation",re:/Formation/i},{k:"rc",c:"r",l:"Récupération / repos de garde",re:/R[ée]cup|repos/i},{k:"au",c:"·",l:"Autre absence (maladie…)",re:/./}];
+const triAbs=m=>TRI_ABS.find(x=>x.re.test(m||""))||TRI_ABS[TRI_ABS.length-1];
 function renderTri(){
   const sel=document.getElementById("triSel"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear();
   sel.innerHTML=[y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
   if(cur) sel.value=cur; else{const d=new Date(), y=d.getFullYear()<y0?y0:d.getFullYear(); sel.value=`${y}-${Math.floor(d.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=0}
   const [y,t]=sel.value.split("-").map(Number), ws=svTriWeeks(y,t), out=document.getElementById("triOut"), v=svc();
-  document.getElementById("triLegend").innerHTML=SV_SECT.map(x=>`<span class="s-${x.k}" style="padding:2px 8px;border-radius:4px">${TRI_L[x.k]} ${x.l}</span>`).join("")+`<span style="background:#c9cfd2;color:#fff;padding:2px 8px;border-radius:4px">absent</span>`+
+  document.getElementById("triLegend").innerHTML=SV_SECT.map(x=>`<span class="s-${x.k}" style="padding:2px 8px;border-radius:4px">${TRI_L[x.k]} ${x.l}</span>`).join("")+TRI_ABS.map(x=>`<span class="tab-${x.k}" style="padding:2px 8px;border-radius:4px">${x.c} ${x.l}</span>`).join("")+
     `<span class="rcp" style="padding:2px 8px;border-radius:4px" title="Au moins 2 MAR présents non placés ce jour : une récupération peut être donnée">Récup. possible (≥ 2 non placés)</span>`;
   if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe (Équipe et absences › Équipe).</p>`; return}
   if(!svRepDone(t)){out.innerHTML=`<p class="empty">Répartition de secteur du T${t+1} non faite : planning non calculé (Équipe et absences › Répartition).</p>`; return}
@@ -3339,7 +3344,7 @@ function renderTri(){
   for(const n of names){
     h+=`<tr><th scope="row">${esc(n)}</th>`+days.map(x=>{const d=x.d, cls=x.first?"wk":"";
       if(d.noRep) return `<td class="${cls}"></td>`;
-      const ab=d.absent.find(a=>svKey(a.name)===svKey(n)); if(ab) return `<td class="ab ${cls}" title="${esc(n)} : ${esc(ab.motif)}">·</td>`;
+      const ab=d.absent.find(a=>svKey(a.name)===svKey(n)); if(ab){const t=triAbs(ab.motif); return `<td class="ab tab-${t.k} ${cls}" title="${esc(n)} : ${esc(ab.motif)}">${t.c}</td>`}
       const k=Object.keys(d.assign).find(k=>d.assign[k].includes(n)), cons=SV_CONS.find(c=>(d.cons[c.k]||[]).includes(n));
       if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
       return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
