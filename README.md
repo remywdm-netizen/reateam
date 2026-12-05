@@ -40,7 +40,7 @@ Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de to
 
 **Vue Trimestre** : un clic sur le nombre d'alertes d'un jour affiche sous la grille le détail (alertes, MAR non placés, absents) et un bouton pour ouvrir la semaine dans le service complet.
 
-**Absences dans la vue Trimestre** : cases grises avec une lettre selon le type, et légende : c congé, t temps partiel / non travaillé, f formation, r récupération, g repos de garde (code RG de la grille, ou commentaire « Repos de garde »), · autre absence (maladie…). Motif exact au survol. Récupération et repos de garde sont aussi comptés séparément dans le temps de travail (colonnes « Récup. » et « Repos de garde »).
+**Absences dans la vue Trimestre** : cases grises avec une lettre selon le type, et légende : ca congé, tp temps partiel / non travaillé, f formation, r récupération, rg repos de garde (code RG de la grille, ou commentaire « Repos de garde »), · autre absence (maladie…). Motif exact au survol. Récupération et repos de garde sont aussi comptés séparément dans le temps de travail (colonnes « Récup. » et « Repos de garde »).
 
 **Récupérations possibles** (vue Trimestre) : les jours où au moins 2 MAR présents ne sont pas placés sont surlignés en vert (en-tête du jour et ligne « Non placés », légende « Récup. possible ») : une récupération peut être donnée ce jour-là. La ligne « Non placés » donne le nombre (noms au survol). Visible aussi à l'impression.
 
