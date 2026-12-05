@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · note personnel insuffisant</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · détail des alertes (trimestre)</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3220,12 +3220,22 @@ function renderTri(){
       if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
       return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
   h+=[["rea","Garde réa"],["anes","Garde anesth."]].map(([k,l])=>`<tr><th scope="row">${l}</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="font-size:.62rem">${esc(gardeOf(iso(x.d.date))[k]||"")}</td>`).join("")}</tr>`).join("");
-  h+=`<tr><th scope="row" style="color:var(--crit)">Alertes</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="color:var(--crit);font-weight:700" title="${esc(x.d.alerts.join(" ; "))}">${x.d.alerts.length||""}</td>`).join("")}</tr></tbody></table>`;
+  triDays={}; days.forEach(x=>triDays[iso(x.d.date)]=x.d);
+  h+=`<tr><th scope="row" style="color:var(--crit)">Alertes <small class="note">(clic : détail)</small></th>${days.map(x=>`<td class="${x.first?"wk":""}" style="color:var(--crit);font-weight:700;${x.d.alerts.length?"cursor:pointer;text-decoration:underline":""}"${x.d.alerts.length?` data-tral="${iso(x.d.date)}"`:""} title="${esc(x.d.alerts.join(" ; "))}">${x.d.alerts.length||""}</td>`).join("")}</tr></tbody></table><div id="triDetail"></div>`;
   out.innerHTML=(noGardes(ws[0],ws.length)?GARDE_HINT:"")+h;
 }
 document.getElementById("triSel").onchange=renderTri;
 document.getElementById("triPrint").onclick=()=>window.print();
-document.getElementById("triOut").onclick=e=>{const w=e.target.closest("[data-trw]"); if(w) openWeek(w.dataset.trw)};
+let triDays={};
+document.getElementById("triOut").onclick=e=>{const a=e.target.closest("[data-tral]");
+  if(a){const di=a.dataset.tral, d=triDays[di], box=document.getElementById("triDetail"); if(!d||!box) return;
+    box.innerHTML=`<div class="panel" style="border-left:4px solid var(--crit);margin-top:12px"><h3 style="margin:0 0 6px">${DAYS[d.date.getDay()-1]} ${fmtLong.format(d.date)} · ${d.alerts.length} alerte(s)</h3>
+      <ul style="margin:0 0 8px 18px">${d.alerts.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+      <p class="note" style="margin:0">MAR non placés ce jour : <strong>${(d.free||[]).map(esc).join(", ")||"aucun"}</strong> · absents : ${d.absent.map(x=>`${esc(x.name)} (${esc(x.motif)})`).join(", ")||"aucun"}</p>
+      <div class="row" style="margin-top:8px"><button class="btn small" data-trw="${iso(mondayOf(d.date))}">Ouvrir la semaine dans le service complet</button><button class="btn small ghost" data-trclose="1">Fermer</button></div></div>`;
+    box.scrollIntoView({behavior:"smooth",block:"nearest"}); return}
+  if(e.target.closest("[data-trclose]")){document.getElementById("triDetail").innerHTML=""; return}
+  const w=e.target.closest("[data-trw]"); if(w) openWeek(w.dataset.trw)};
 // Planning par secteur (à partir du calcul du service complet)
 function renderSector(){
   const sel=document.getElementById("secK"), k0=sel.value; sel.innerHTML=SV_SECT.map(x=>`<option value="${x.k}">${x.l}</option>`).join(""); sel.value=k0||"rea";
