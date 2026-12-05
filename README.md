@@ -40,6 +40,8 @@ Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de to
 
 **Vue Trimestre** : un clic sur le nombre d'alertes d'un jour affiche sous la grille le détail (alertes, MAR non placés, absents) et un bouton pour ouvrir la semaine dans le service complet.
 
+**Absences dans la vue Trimestre** : une couleur et une lettre par type, avec légende : c congé (gris foncé), t temps partiel / non travaillé (gris clair), f formation (bleu), r récupération / repos de garde (orange), · autre absence comme la maladie (brun). Motif exact au survol ; couleurs conservées à l'impression.
+
 **Récupérations possibles** (vue Trimestre) : les jours où au moins 2 MAR présents ne sont pas placés sont surlignés en vert (en-tête du jour et ligne « Non placés », légende « Récup. possible ») : une récupération peut être donnée ce jour-là. La ligne « Non placés » donne le nombre (noms au survol). Visible aussi à l'impression.
 
 **Impression du trimestre** : le bouton Imprimer de la vue Trimestre met tout le trimestre sur une page A4 paysage, avec les couleurs des secteurs, la légende, les lignes de garde et un titre (trimestre imprimé).
