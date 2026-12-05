@@ -246,7 +246,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · gardes, 18 h et RG dans la trame</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · secteur avant volants</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2657,8 +2657,12 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       const take=(k,score)=>{const c=pool.filter(mm=>svEligible(mm,k)&&reaOK(mm,k)&&!(svPhase===1&&overQ(mm))); if(!c.length) return null;
         const S=new Map(c.map(x=>[x,score(x)]));   // score calculé une fois par MAR (tri plus rapide)
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
-        const nr=x=>{if(k==="endo") return (x.sectors||[]).includes("endo")&&!x.noEndo?0:1;   // endoscopie : d'abord le MAR d'endoscopie (JPG)
-          if(k!=="rea") return 0; const q=svQuarter(x); return q==="rea"||x.onlyRea?0:q==="visc"?1:2};
+        // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), sans répartition, autres secteurs, volants
+        const nr=x=>{const q=svQuarter(x);
+          if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:2;
+          if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
+          if(k==="endo"&&(x.sectors||[]).includes("endo")&&!x.noEndo) return 1;
+          return !q?2:q==="vol"?4:3};
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); const x=c[0]; pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
       const R5=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
