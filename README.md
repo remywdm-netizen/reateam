@@ -36,6 +36,8 @@ Ce code évite un accès fortuit, mais ce n'est pas une vraie sécurité. Le sit
 
 Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de tout le service sur un trimestre, une ligne par MAR, une colonne par jour —, par secteur, trame Excel), **Équipe et absences** (indisponibilités, équipe, salles et consultations, répartition — nombres de MAR, besoin en ETP, optimisation, desiderata de secteur —, desiderata réa), **Paramètres** et, en dernier, **Détails réanimation** (vue annuelle des R1 / R2, récapitulatif par praticien, consultations du roulement).
 
+**Alertes du planning réa** (Détails réanimation) : dans la vue annuelle, un clic sur le nombre d'alertes critiques d'une semaine ouvre le nouveau sous-onglet **Semaines et alertes** sur cette semaine (planning réa / endo jour par jour, alertes et propositions à appliquer). Ce sous-onglet est aussi accessible directement.
+
 **Vue Trimestre** : un clic sur le nombre d'alertes d'un jour affiche sous la grille le détail (alertes, MAR non placés, absents) et un bouton pour ouvrir la semaine dans le service complet.
 
 **Récupérations possibles** (vue Trimestre) : les jours où au moins 2 MAR présents ne sont pas placés sont surlignés en vert (en-tête du jour et ligne « Non placés », légende « Récup. possible ») : une récupération peut être donnée ce jour-là. La ligne « Non placés » donne le nombre (noms au survol). Visible aussi à l'impression.
