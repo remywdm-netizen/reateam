@@ -262,7 +262,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · heures 8 h-16 h</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · h de jour / sem.</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3198,7 +3198,7 @@ function hrRows(per){
   // moyenne sur 4 mois : 17 semaines glissantes se terminant à chaque semaine (semaines neutres exclues)
   Object.values(R).forEach(r=>{r.maxAvg=0; wks.forEach(mi=>{const i=all.indexOf(mi), win=all.slice(Math.max(0,i-HR_REF+1),i+1).map(x=>r.wk[x]);
     const hh=win.reduce((a,x)=>a+x.h,0), ff=win.reduce((a,x)=>a+x.f,0), m=ff?hh/ff:0; r.wk[mi].avg=m; if(m>r.maxAvg) r.maxAvg=m})});
-  const rows=Object.values(R).map(r=>({...r,hs:r.sem?r.h/r.sem:0,hEtp:r.tp&&r.semE?r.h/r.semE:0})).sort((a,b)=>a.name.localeCompare(b.name));
+  const rows=Object.values(R).map(r=>({...r,hs:r.sem?r.h/r.sem:0,hj:(r.jours+r.form+r.gardes)*HR_GJOUR,hjs:r.sem?(r.jours+r.form+r.gardes)*HR_GJOUR/r.sem:0,hEtp:r.tp&&r.semE?r.h/r.semE:0})).sort((a,b)=>a.name.localeCompare(b.name));
   return {rows,done,qs,y,wks};
 }
 const hrF1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
@@ -3214,24 +3214,24 @@ function renderHeures(){
   let h=(miss.length?`<p class="note">Non comptés (répartition non faite) : ${miss.map(q=>"T"+(q+1)).join(", ")} ${y}.</p>`:"")+(noGardes(parse(wks[0]),wks.length)?GARDE_HINT:"");
   if(view==="sem"){
     const fd=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit"});
-    h+=`<table class="hrw"><thead><tr><th>MAR</th>${wks.map(mi=>`<th title="du lundi ${fmtLong.format(parse(mi))} au dimanche">S${isoWeek(parse(mi))}<br><small>${fd.format(parse(mi))}</small></th>`).join("")}<th>h / sem.</th><th>Moy. 4 mois max.</th></tr></thead><tbody>`+
+    h+=`<table class="hrw"><thead><tr><th>MAR</th>${wks.map(mi=>`<th title="du lundi ${fmtLong.format(parse(mi))} au dimanche">S${isoWeek(parse(mi))}<br><small>${fd.format(parse(mi))}</small></th>`).join("")}<th>h / sem.</th><th>h de jour / sem.</th><th>Moy. 4 mois max.</th></tr></thead><tbody>`+
       rows.map(r=>`<tr><td>${esc(r.name)}</td>${wks.map(mi=>{const x=r.wk[mi]||{h:0,f:1}; const st=(x.avg>HR_MAX?"color:var(--crit);font-weight:700;":x.h>HR_MAX?"color:#b26a00;font-weight:700;":"")+(x.f<1?"background:#eceff0;":"");
-        return `<td class="num"${st?` style="${st}"`:""} title="${x.h} h · moyenne sur 4 mois : ${hrF1(x.avg)} h${x.f<1?` · semaine comptée ${Math.round(x.f*5)}/5 (périodes neutres)`:""}">${x.f===0&&!x.h?"—":x.h}</td>`}).join("")}<td class="num"><strong>${hrF1(r.hs)}</strong></td><td class="num"${r.maxAvg>HR_MAX?' style="color:var(--crit);font-weight:700"':""}>${hrF1(r.maxAvg)}</td></tr>`).join("")+`</tbody></table>`+
+        return `<td class="num"${st?` style="${st}"`:""} title="${x.h} h · moyenne sur 4 mois : ${hrF1(x.avg)} h${x.f<1?` · semaine comptée ${Math.round(x.f*5)}/5 (périodes neutres)`:""}">${x.f===0&&!x.h?"—":x.h}</td>`}).join("")}<td class="num"><strong>${hrF1(r.hs)}</strong></td><td class="num"><strong>${hrF1(r.hjs)}</strong></td><td class="num"${r.maxAvg>HR_MAX?' style="color:var(--crit);font-weight:700"':""}>${hrF1(r.maxAvg)}</td></tr>`).join("")+`</tbody></table>`+
       `<p class="note">Heures par semaine civile (lundi → dimanche, gardes du week-end comprises). En orange : semaine de plus de ${HR_MAX} h (autorisé si la moyenne reste sous ${HR_MAX} h) ; en rouge : moyenne sur 4 mois (17 semaines glissantes) au-delà de ${HR_MAX} h ; grisé : semaine en partie neutre (congés, maladie…) ; — : semaine entièrement neutre.</p>`;
   } else {
     const T=rows.reduce((a,r)=>{["jours","gardes","recup","conge","form","tp","autre","h","sem"].forEach(k=>a[k]=(a[k]||0)+r[k]); return a},{});
-    h+=`<table><thead><tr><th>MAR</th><th>Journées</th><th>Gardes</th><th>dont week-end / férié</th><th>Récup.</th><th>Heures</th><th title="Heures faites entre 8 h et 16 h : journée = 8 h ; garde de 24 h (8 h → 8 h) = 8 h entre 8 h et 16 h">Heures de jour (8 h–16 h)</th><th>Semaines (7 j)</th><th>h / sem.</th><th title="Temps partiels : heures ramenées à un temps plein (pour comparer)">h / sem. équiv. temps plein</th><th>Moyenne 4 mois max.</th><th>Formation (comptée)</th><th>Congés</th><th>Temps partiel / non travaillé</th><th>Autres absences</th></tr></thead><tbody>`+
-      rows.map(r=>`<tr><td>${esc(r.name)}</td>${td(r.jours)}${td(r.gardes)}${td(r.gWe)}${td(r.recup)}<td class="num"><strong>${r.h||""}</strong></td><td class="num"><strong>${r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR||""}</strong></td><td class="num">${hrF1(r.sem)}</td><td class="num"><strong>${hrF1(r.hs)}</strong></td><td class="num">${hrF1(r.hEtp)}</td><td class="num"${r.maxAvg>HR_MAX?' style="color:var(--crit);font-weight:700"':""}>${hrF1(r.maxAvg)}</td>${td(r.form)}${td(r.conge)}${td(r.tp)}${td(r.autre)}</tr>`).join("")+
-      `<tr style="font-weight:700"><td>Total</td>${td(T.jours)}${td(T.gardes)}<td></td>${td(T.recup)}${td(T.h)}${td(T.jours*HR_DAY+T.form*HR_DAY+T.gardes*HR_GJOUR)}<td class="num">${hrF1(T.sem)}</td><td></td><td></td><td></td>${td(T.form)}${td(T.conge)}${td(T.tp)}${td(T.autre)}</tr></tbody></table>`;
+    h+=`<table><thead><tr><th>MAR</th><th>Journées</th><th>Gardes</th><th>dont week-end / férié</th><th>Récup.</th><th>Heures</th><th title="Heures faites entre 8 h et 16 h : journée = 8 h ; garde de 24 h (8 h → 8 h) = 8 h entre 8 h et 16 h">Heures de jour (8 h–16 h)</th><th>Semaines (7 j)</th><th>h / sem.</th><th title="Heures faites entre 8 h et 16 h ÷ semaines comptées">h de jour / sem.</th><th title="Temps partiels : heures ramenées à un temps plein (pour comparer)">h / sem. équiv. temps plein</th><th>Moyenne 4 mois max.</th><th>Formation (comptée)</th><th>Congés</th><th>Temps partiel / non travaillé</th><th>Autres absences</th></tr></thead><tbody>`+
+      rows.map(r=>`<tr><td>${esc(r.name)}</td>${td(r.jours)}${td(r.gardes)}${td(r.gWe)}${td(r.recup)}<td class="num"><strong>${r.h||""}</strong></td><td class="num"><strong>${r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR||""}</strong></td><td class="num">${hrF1(r.sem)}</td><td class="num"><strong>${hrF1(r.hs)}</strong></td><td class="num"><strong>${hrF1(r.hjs)}</strong></td><td class="num">${hrF1(r.hEtp)}</td><td class="num"${r.maxAvg>HR_MAX?' style="color:var(--crit);font-weight:700"':""}>${hrF1(r.maxAvg)}</td>${td(r.form)}${td(r.conge)}${td(r.tp)}${td(r.autre)}</tr>`).join("")+
+      `<tr style="font-weight:700"><td>Total</td>${td(T.jours)}${td(T.gardes)}<td></td>${td(T.recup)}${td(T.h)}${td(T.jours*HR_DAY+T.form*HR_DAY+T.gardes*HR_GJOUR)}<td class="num">${hrF1(T.sem)}</td><td></td><td></td><td></td><td></td>${td(T.form)}${td(T.conge)}${td(T.tp)}${td(T.autre)}</tr></tbody></table>`;
   }
   out.innerHTML=h;
 }
 document.getElementById("hrPer").onchange=renderHeures;
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
-  const L=view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.maxAvg)].join(";"))]
-    :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Heures","Heures de jour (8 h-16 h)","Semaines (7 j)","h / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
-    ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.h,r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR,c(r.sem),c(r.hs),r.hEtp?c(r.hEtp):"",c(r.maxAvg),r.form,r.conge,r.tp,r.autre].join(";"))];
+  const L=view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","h de jour / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.hjs),c(r.maxAvg)].join(";"))]
+    :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Heures","Heures de jour (8 h-16 h)","Semaines (7 j)","h / semaine","h de jour / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
+    ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.h,r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR,c(r.sem),c(r.hs),c(r.hjs),r.hEtp?c(r.hEtp):"",c(r.maxAvg),r.form,r.conge,r.tp,r.autre].join(";"))];
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+L.join("\n")],{type:"text/csv"})); a.download=`temps-de-travail-${view==="sem"?"hebdo-":""}${sel.value.replace("-A","-annee").replace(/-(\d)$/,(m,t)=>"-T"+(+t+1))}.csv`; a.click()};
 function triOptions(sel){const y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=sel.value, now=new Date();
   sel.innerHTML=[y0-1,y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
