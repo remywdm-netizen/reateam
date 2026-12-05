@@ -262,7 +262,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · heures de jour</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · heures 8 h-16 h</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3166,7 +3166,7 @@ function libCountHTML(y,t){const {R,names,T}=libCountRows(y,t), row=(n,x,b)=>`<t
 // formation = temps de travail effectif (8 h) ; récupération / repos de sécurité = repos (0 h, la semaine reste comptée) ;
 // temps partiel / jours non travaillés = repos prévu (0 h, semaine comptée : heures réelles) ; congés, maladie et autres absences = périodes neutres (hors décompte).
 // Plafond : 48 h par semaine en moyenne sur 4 mois (17 semaines glissantes) .
-const HR_DAY=8, HR_GARDE=24, HR_GJOUR=10, HR_MAX=48, HR_REF=17;
+const HR_DAY=8, HR_GARDE=24, HR_GJOUR=8, HR_MAX=48, HR_REF=17;
 function hrRows(per){
   const v=svc(), [ys,ts]=per.split("-"), y=+ys, t=ts==="A"?-1:+ts, qs=t>=0?[t]:[0,1,2,3], doneY=[0,1,2,3].filter(q=>svRepDone(q)), done=qs.filter(q=>doneY.includes(q)), R={}, K=n=>svKey(n), all=[], wks=[];
   v.team.map(m=>m.name).filter(Boolean).forEach(n=>R[K(n)]={name:n,jours:0,gardes:0,gWe:0,recup:0,conge:0,form:0,tp:0,autre:0,h:0,sem:0,semE:0,rs:0,wk:{},rsD:[]});
@@ -3220,7 +3220,7 @@ function renderHeures(){
       `<p class="note">Heures par semaine civile (lundi → dimanche, gardes du week-end comprises). En orange : semaine de plus de ${HR_MAX} h (autorisé si la moyenne reste sous ${HR_MAX} h) ; en rouge : moyenne sur 4 mois (17 semaines glissantes) au-delà de ${HR_MAX} h ; grisé : semaine en partie neutre (congés, maladie…) ; — : semaine entièrement neutre.</p>`;
   } else {
     const T=rows.reduce((a,r)=>{["jours","gardes","recup","conge","form","tp","autre","h","sem"].forEach(k=>a[k]=(a[k]||0)+r[k]); return a},{});
-    h+=`<table><thead><tr><th>MAR</th><th>Journées</th><th>Gardes</th><th>dont week-end / férié</th><th>Récup.</th><th>Heures</th><th title="Heures faites entre 8 h et 18 h : journée = 8 h ; garde de 24 h (8 h → 8 h) = 10 h de jour + 14 h de nuit">Heures de jour (8 h–18 h)</th><th>Semaines (7 j)</th><th>h / sem.</th><th title="Temps partiels : heures ramenées à un temps plein (pour comparer)">h / sem. équiv. temps plein</th><th>Moyenne 4 mois max.</th><th>Formation (comptée)</th><th>Congés</th><th>Temps partiel / non travaillé</th><th>Autres absences</th></tr></thead><tbody>`+
+    h+=`<table><thead><tr><th>MAR</th><th>Journées</th><th>Gardes</th><th>dont week-end / férié</th><th>Récup.</th><th>Heures</th><th title="Heures faites entre 8 h et 16 h : journée = 8 h ; garde de 24 h (8 h → 8 h) = 8 h entre 8 h et 16 h">Heures de jour (8 h–16 h)</th><th>Semaines (7 j)</th><th>h / sem.</th><th title="Temps partiels : heures ramenées à un temps plein (pour comparer)">h / sem. équiv. temps plein</th><th>Moyenne 4 mois max.</th><th>Formation (comptée)</th><th>Congés</th><th>Temps partiel / non travaillé</th><th>Autres absences</th></tr></thead><tbody>`+
       rows.map(r=>`<tr><td>${esc(r.name)}</td>${td(r.jours)}${td(r.gardes)}${td(r.gWe)}${td(r.recup)}<td class="num"><strong>${r.h||""}</strong></td><td class="num"><strong>${r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR||""}</strong></td><td class="num">${hrF1(r.sem)}</td><td class="num"><strong>${hrF1(r.hs)}</strong></td><td class="num">${hrF1(r.hEtp)}</td><td class="num"${r.maxAvg>HR_MAX?' style="color:var(--crit);font-weight:700"':""}>${hrF1(r.maxAvg)}</td>${td(r.form)}${td(r.conge)}${td(r.tp)}${td(r.autre)}</tr>`).join("")+
       `<tr style="font-weight:700"><td>Total</td>${td(T.jours)}${td(T.gardes)}<td></td>${td(T.recup)}${td(T.h)}${td(T.jours*HR_DAY+T.form*HR_DAY+T.gardes*HR_GJOUR)}<td class="num">${hrF1(T.sem)}</td><td></td><td></td><td></td>${td(T.form)}${td(T.conge)}${td(T.tp)}${td(T.autre)}</tr></tbody></table>`;
   }
@@ -3230,7 +3230,7 @@ document.getElementById("hrPer").onchange=renderHeures;
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
   const L=view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.maxAvg)].join(";"))]
-    :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Heures","Heures de jour (8 h-18 h)","Semaines (7 j)","h / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
+    :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Heures","Heures de jour (8 h-16 h)","Semaines (7 j)","h / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
     ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.h,r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR,c(r.sem),c(r.hs),r.hEtp?c(r.hEtp):"",c(r.maxAvg),r.form,r.conge,r.tp,r.autre].join(";"))];
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+L.join("\n")],{type:"text/csv"})); a.download=`temps-de-travail-${view==="sem"?"hebdo-":""}${sel.value.replace("-A","-annee").replace(/-(\d)$/,(m,t)=>"-T"+(+t+1))}.csv`; a.click()};
 function triOptions(sel){const y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=sel.value, now=new Date();
