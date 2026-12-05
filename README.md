@@ -38,6 +38,8 @@ Le site a 4 onglets : **Planning** (service complet, **trimestre** — vue de to
 
 **Vue Trimestre** : un clic sur le nombre d'alertes d'un jour affiche sous la grille le détail (alertes, MAR non placés, absents) et un bouton pour ouvrir la semaine dans le service complet.
 
+**Récupérations possibles** (vue Trimestre) : les jours où au moins 2 MAR présents ne sont pas placés sont surlignés en vert (en-tête du jour et ligne « Non placés », légende « Récup. possible ») : une récupération peut être donnée ce jour-là. La ligne « Non placés » donne le nombre (noms au survol). Visible aussi à l'impression.
+
 **Impression du trimestre** : le bouton Imprimer de la vue Trimestre met tout le trimestre sur une page A4 paysage, avec les couleurs des secteurs, la légende, les lignes de garde et un titre (trimestre imprimé).
 
 **Temps de travail** (Planning › Temps de travail) : par MAR, sur un trimestre ou l'année. Journée travaillée = 8 h (placé ou présent), garde G / G2 = 24 h (semaine, week-end ou férié ; le jour de garde n'est pas compté en plus), récupération / repos de garde = 0 h ; congés, formation, temps partiel, jours non travaillés et autres absences hors décompte. **Temps hebdomadaire sur 7 jours** : semaines civiles du lundi au dimanche (gardes du week-end et fériés compris) ; h / sem. = heures ÷ semaines comptées, une semaine comptant (5 − jours ouvrés hors décompte) ÷ 5. Deux affichages : synthèse par MAR (journées, gardes, récupérations, heures, semaines, h / sem., semaines de plus de 48 h, absences par motif) et détail par semaine (heures de chaque semaine ; en rouge au-delà de 48 h) ; export CSV de l'affichage. Seuls les trimestres dont la répartition est faite sont comptés ; les gardes viennent de la grille importée.
