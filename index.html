@@ -241,6 +241,16 @@ header{position:relative}
   .tri tbody th{text-align:left;padding:1px 6px;white-space:nowrap;font-size:.74rem;position:sticky;left:0;background:var(--card,#fff);z-index:1}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
+  .hrs{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+  .hrs-row{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}
+  .hrs-name{font-weight:600;font-size:.85rem;color:var(--ink,#191919);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hrs-name small{display:block;font-weight:400;color:var(--muted);font-size:.72rem}
+  .hrs-bar{display:flex;gap:2px;height:24px;min-width:0}
+  .hrs-seg{border-radius:4px;font-size:.7rem;font-weight:600;display:flex;align-items:center;padding-left:5px;overflow:hidden;white-space:nowrap;min-width:3px}
+  .hrs-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--ink,#191919);margin:6px 0}
+  .hrs-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .hrs-table{margin-top:6px} .hrs-table summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+  @media print{.hrs-seg,.hrs-legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   .tri td.ab{background:#c9cfd2;color:#fff}
   .tab-cg,.tab-tp,.tab-fo,.tab-rc,.tab-rg,.tab-au{background:#8f9aa0!important;color:#fff;font-weight:700;letter-spacing:-.5px}
   .rcp,.tri th.rcp,.tri td.rcp{background:#9be3a6!important;color:#0d4a1a}
@@ -263,7 +273,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 5 déc. · réa → planning général</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · temps par secteur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -418,7 +428,7 @@ header{position:relative}
       récupération / repos de sécurité = repos (<strong>0 h</strong>, la semaine reste comptée) ; temps partiel et jours non travaillés = repos prévu (<strong>0 h</strong>, semaine comptée en entier : heures réelles ; colonne « équiv. temps plein » pour comparer) ; congés, maladie et autres absences = périodes <strong>neutres</strong> (hors décompte).
       <strong>Plafond</strong> : 48 h par semaine <strong>en moyenne sur 4 mois</strong> (17 semaines glissantes, semaines neutres exclues) ; une semaine peut dépasser 48 h si la moyenne reste en dessous.
       Semaines civiles du lundi au dimanche ; « h / sem. » = heures ÷ semaines comptées (une semaine compte (5 − jours ouvrés neutres) ÷ 5 ; équivalent temps plein : jours de temps partiel retirés aussi). Seuls les trimestres dont la répartition est faite sont comptés ; les gardes viennent de la grille importée.</p>
-    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button></div>
+    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option><option value="sect">Temps par secteur (figure)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button></div>
     <div class="scroll"><div id="hrOut"></div></div>
   </div>
 </section>
@@ -3221,7 +3231,7 @@ function libCountHTML(y,t){const {R,names,T}=libCountRows(y,t), row=(n,x,b)=>`<t
 const HR_DAY=8, HR_GARDE=24, HR_GJOUR=8, HR_MAX=48, HR_REF=17;
 function hrRows(per){
   const v=svc(), [ys,ts]=per.split("-"), y=+ys, t=ts==="A"?-1:+ts, qs=t>=0?[t]:[0,1,2,3], doneY=[0,1,2,3].filter(q=>svRepDone(q)), done=qs.filter(q=>doneY.includes(q)), R={}, K=n=>svKey(n), all=[], wks=[];
-  v.team.map(m=>m.name).filter(Boolean).forEach(n=>R[K(n)]={name:n,jours:0,gardes:0,gWe:0,recup:0,rg:0,conge:0,form:0,tp:0,autre:0,h:0,sem:0,semE:0,rs:0,wk:{},rsD:[]});
+  v.team.map(m=>m.name).filter(Boolean).forEach(n=>R[K(n)]={name:n,jours:0,gardes:0,gWe:0,recup:0,rg:0,conge:0,form:0,tp:0,autre:0,h:0,sem:0,semE:0,rs:0,wk:{},rsD:[],sec:{}});
   const r_n={}; Object.values(R).forEach(r=>r_n[K(r.name)]=r.name);
   const gOf=di=>{const g=gardeOf(di); return [g.rea,g.anes].filter(Boolean).flatMap(x=>String(x).split("/")).map(x=>K(x.trim())).filter(Boolean)};
   // toute l'année calculée (pour la moyenne glissante sur 4 mois), puis la période choisie
@@ -3231,6 +3241,9 @@ function hrRows(per){
       const worked=(k,di)=>{const d=w.days.find(x=>x.di===di)||null; return d&&!d.noRep&&!d.holiday&&!(d.absent||[]).some(x=>K(x.name)===k)};
       w.days.forEach(d=>{if(d.noRep){Object.keys(R).forEach(k=>W[k].hors++); return}
         const gs=new Set(gOf(d.di));
+        // temps par secteur : journées placées dans chaque secteur (et journées présentes non placées)
+        if(inP&&!d.holiday){Object.entries(d.assign||{}).forEach(([sk,ns])=>ns.forEach(n=>{const r=R[K(n)]; if(r) r.sec[sk]=(r.sec[sk]||0)+1}));
+          (d.free||[]).forEach(n=>{const r=R[K(n)]; if(r) r.sec.__free=(r.sec.__free||0)+1})}
         Object.keys(R).forEach(k=>{const c=C[k];
           if(gs.has(k)){c.gardes++; W[k].h+=HR_GARDE; if(d.holiday) c.gWe++; return}
           if(d.holiday) return;
@@ -3254,6 +3267,22 @@ function hrRows(per){
   const rows=Object.values(R).map(r=>({...r,hs:r.sem?r.h/r.sem:0,hj:(r.jours+r.form+r.gardes)*HR_GJOUR,hjs:r.sem?(r.jours+r.form+r.gardes)*HR_GJOUR/r.sem:0,hEtp:r.tp&&r.semE?r.h/r.semE:0})).sort((a,b)=>a.name.localeCompare(b.name));
   return {rows,done,qs,y,wks};
 }
+// figure « temps par secteur » : une barre segmentée par MAR (palette catégorielle fixe, dans l'ordre des secteurs)
+const HR_SEC_COL=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"], HR_FREE_COL="#b9c1c5";
+const hrSecs=()=>[...SV_SECT.map((x,i)=>({k:x.k,l:x.l,c:HR_SEC_COL[i%8]})),{k:"__free",l:"Présent non placé",c:HR_FREE_COL}];
+const hrInk=c=>{const n=parseInt(c.slice(1),16), L=(0.2126*(n>>16)+0.7152*(n>>8&255)+0.0722*(n&255))/255; return L>0.55?"#191919":"#fff"};
+function hrSectHTML(rows){
+  const S=hrSecs(), list=rows.filter(r=>S.some(x=>r.sec[x.k]));
+  if(!list.length) return `<p class="empty">Aucune journée placée sur la période.</p>`;
+  const legend=`<div class="hrs-legend">${S.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.l)}</span>`).join("")}</div>`;
+  const bars=list.map(r=>{const tot=S.reduce((a,x)=>a+(r.sec[x.k]||0),0), parts=S.filter(x=>r.sec[x.k]);
+    const aria=`${r.name} : `+parts.map(x=>`${x.l} ${r.sec[x.k]} j (${Math.round(r.sec[x.k]/tot*100)} %)`).join(", ");
+    return `<div class="hrs-row"><div class="hrs-name">${esc(r.name)}<small>${tot} j</small></div><div class="hrs-bar" role="img" aria-label="${esc(aria)}">`+
+      parts.map(x=>{const n=r.sec[x.k], pc=n/tot*100; return `<div class="hrs-seg" style="flex:${n} 1 0;background:${x.c};color:${hrInk(x.c)}" title="${esc(r.name)} · ${esc(x.l)} : ${n} j (${Math.round(pc)} %)">${pc>=9?Math.round(pc)+" %":""}</div>`}).join("")+`</div></div>`}).join("");
+  const table=`<details class="hrs-table"><summary>Tableau des journées par secteur</summary><div class="scroll"><table><thead><tr><th>MAR</th>${S.map(x=>`<th>${esc(x.l)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+    list.map(r=>`<tr><td>${esc(r.name)}</td>${S.map(x=>`<td class="num">${r.sec[x.k]||""}</td>`).join("")}<td class="num"><strong>${S.reduce((a,x)=>a+(r.sec[x.k]||0),0)}</strong></td></tr>`).join("")+`</tbody></table></div></details>`;
+  return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Survol : nombre de journées et pourcentage. Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
+}
 const hrF1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
 function renderHeures(){
   const sel=document.getElementById("hrPer"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), now=new Date();
@@ -3265,7 +3294,8 @@ function renderHeures(){
   if(!done.length){out.innerHTML=`<p class="empty">Répartition de secteur non faite pour cette période : planning non calculé (Équipe et absences › Répartition).</p>`; return}
   const miss=qs.filter(q=>!done.includes(q)), td=x=>`<td class="num">${x||""}</td>`;
   let h=(miss.length?`<p class="note">Non comptés (répartition non faite) : ${miss.map(q=>"T"+(q+1)).join(", ")} ${y}.</p>`:"")+(noGardes(parse(wks[0]),wks.length)?GARDE_HINT:"");
-  if(view==="sem"){
+  if(view==="sect"){h+=hrSectHTML(rows)}
+  else if(view==="sem"){
     const fd=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit"});
     h+=`<table class="hrw"><thead><tr><th>MAR</th>${wks.map(mi=>`<th title="du lundi ${fmtLong.format(parse(mi))} au dimanche">S${isoWeek(parse(mi))}<br><small>${fd.format(parse(mi))}</small></th>`).join("")}<th>h / sem.</th><th>h de jour / sem.</th><th>Moy. 4 mois max.</th></tr></thead><tbody>`+
       rows.map(r=>`<tr><td>${esc(r.name)}</td>${wks.map(mi=>{const x=r.wk[mi]||{h:0,f:1}; const st=(x.avg>HR_MAX?"color:var(--crit);font-weight:700;":x.h>HR_MAX?"color:#b26a00;font-weight:700;":"")+(x.f<1?"background:#eceff0;":"");
@@ -3282,10 +3312,12 @@ function renderHeures(){
 document.getElementById("hrPer").onchange=renderHeures;
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
-  const L=view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","h de jour / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.hjs),c(r.maxAvg)].join(";"))]
+  const SS=hrSecs();
+  const L=view==="sect"?[["MAR",...SS.map(x=>x.l),"Total"].join(";"),...rows.map(r=>[r.name,...SS.map(x=>r.sec[x.k]||0),SS.reduce((a,x)=>a+(r.sec[x.k]||0),0)].join(";"))]
+    :view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","h de jour / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.hjs),c(r.maxAvg)].join(";"))]
     :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Repos de garde","Heures","Heures de jour (8 h-16 h)","Semaines (7 j)","h / semaine","h de jour / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
     ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.rg,r.h,r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR,c(r.sem),c(r.hs),c(r.hjs),r.hEtp?c(r.hEtp):"",c(r.maxAvg),r.form,r.conge,r.tp,r.autre].join(";"))];
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+L.join("\n")],{type:"text/csv"})); a.download=`temps-de-travail-${view==="sem"?"hebdo-":""}${sel.value.replace("-A","-annee").replace(/-(\d)$/,(m,t)=>"-T"+(+t+1))}.csv`; a.click()};
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+L.join("\n")],{type:"text/csv"})); a.download=`temps-de-travail-${view==="sem"?"hebdo-":view==="sect"?"secteurs-":""}${sel.value.replace("-A","-annee").replace(/-(\d)$/,(m,t)=>"-T"+(+t+1))}.csv`; a.click()};
 function triOptions(sel){const y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=sel.value, now=new Date();
   sel.innerHTML=[y0-1,y0,y0+1].flatMap(y=>[0,1,2,3].map(t=>`<option value="${y}-${t}">T${t+1} ${y}</option>`)).join("");
   sel.value=cur||`${now.getFullYear()}-${Math.floor(now.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=4}
