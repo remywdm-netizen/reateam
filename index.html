@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · secteur puis volants</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · semaines générées recalculées</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2990,8 +2990,11 @@ function svWeeks(from,n){
   // modifications du planning réa / endo (échanges, consultations lib confiées…) faites après la génération : la semaine
   // (non passée) est mise à jour automatiquement ; les absences seules ne la changent pas
   live.forEach(wk=>{const k=iso(wk.monday), g=G[k]; if(!g||iso(addDays(wk.monday,4))<today||wk.days.some(d=>d.noRep)) return;
-    const rs=reaSig(wk.monday); if(g.rs==null){g.rs=rs; froze=true; return}
-    if(g.rs!==rs){G[k]={at:new Date().toISOString(),rs,reaUpd:1,days:wk.days.map(svSnap)}; froze=true}});
+    const rs=reaSig(wk.monday);
+    // règles de placement modifiées depuis la génération (nouvelle version du calcul) : la semaine non passée est recalculée
+    if((g.alg||1)!==SV_ALG){G[k]={at:new Date().toISOString(),rs,alg:SV_ALG,algUpd:1,days:wk.days.map(svSnap)}; froze=true; return}
+    if(g.rs==null){g.rs=rs; froze=true; return}
+    if(g.rs!==rs){G[k]={at:new Date().toISOString(),rs,alg:SV_ALG,reaUpd:1,days:wk.days.map(svSnap)}; froze=true}});
   if(froze) setTimeout(save,0);
   return live.map(wk=>{const g=G[iso(wk.monday)]; if(!g) return wk;
     const days=g.days.map((x,i)=>({...x,date:addDays(wk.monday,i),di:iso(addDays(wk.monday,i)),consM:new Set(x.consM||[])}));
@@ -2999,6 +3002,8 @@ function svWeeks(from,n){
     const sig=ds=>ds.map(d=>d.absent.map(a=>a.name).sort().join(",")).join("|"), stale=sig(days)!==sig(wk.days);
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
+// version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
+const SV_ALG=2;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
@@ -3008,7 +3013,7 @@ function svGenerate(from,n){
   state.svGen=state.svGen||{weeks:{}}; const at=new Date().toISOString();
   const today=iso(new Date());
   svPlan(from,n).forEach(wk=>{if(iso(addDays(wk.monday,4))<today&&state.svGen.weeks[iso(wk.monday)]) return;   // passé : figé
-    state.svGen.weeks[iso(wk.monday)]={at,rs:wk.days.some(d=>d.noRep)?null:reaSig(wk.monday),days:wk.days.map(svSnap)}});
+    state.svGen.weeks[iso(wk.monday)]={at,alg:SV_ALG,rs:wk.days.some(d=>d.noRep)?null:reaSig(wk.monday),days:wk.days.map(svSnap)}});
   save();
 }
 // trimestre : semaines dont le jeudi tombe dans le trimestre (T1 = janvier à mars…)
