@@ -223,7 +223,7 @@ header{position:relative}
   body.print-tri .tri tbody th{position:static;padding:0 2px;font-size:6pt;width:19mm;white-space:nowrap}
   body.print-tri .tri thead tr th:first-child{width:19mm}
   body.print-tri .tri small{display:none}
-  body.print-tri .tri td,body.print-tri .tri th,body.print-tri #triLegend span,body.print-tri .rcp,body.print-tri [class*="tab-"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-tri .tri td,body.print-tri .tri th,body.print-tri #triLegend span,body.print-tri .rcp,body.print-tri .hot,body.print-tri [class*="tab-"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @page{size:A4 landscape;margin:8mm}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -250,8 +250,19 @@ header{position:relative}
   .hrs-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--ink,#191919);margin:6px 0}
   .hrs-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
   .hrs-table{margin-top:6px} .hrs-table summary{cursor:pointer;color:var(--muted);font-size:.85rem}
-  @media print{.hrs-seg,.hrs-legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  @media print{.hrs-seg,.hrs-legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body.print-hrs header,body.print-hrs #tab-heures .row,body.print-hrs #tab-heures>.panel>.note,body.print-hrs #tab-heures>.panel>h2:not(.print-title),body.print-hrs .hrs-table,body.print-hrs #hrOut>.note,body.print-hrs .gardeHint{display:none!important}
+    body.print-hrs main{max-width:none;padding:0;margin:0} body.print-hrs #tab-heures .panel{border:0;box-shadow:none;padding:0;margin:0}
+    body.print-hrs #tab-heures .scroll{overflow:visible}
+    body.print-hrs #hrTitle{display:block!important;margin:0 0 2mm;font-size:13pt}
+    body.print-hrs .hrs{gap:1.2mm;margin:2mm 0 0}
+    body.print-hrs .hrs-row{grid-template-columns:22mm 1fr;gap:3mm;break-inside:avoid}
+    body.print-hrs .hrs-bar{height:var(--hrs-h,5mm)}
+    body.print-hrs .hrs-name{font-size:8pt;line-height:1} body.print-hrs .hrs-name small{display:inline;margin-left:2mm;font-size:7pt}
+    body.print-hrs .hrs-seg{font-size:7pt;border-radius:1mm}
+    body.print-hrs .hrs-legend{font-size:8pt;margin:0 0 1mm}}
   .tri td.ab{background:#c9cfd2;color:#fff}
+  .hot,.tri td.hot{background:#ffd60a!important;color:#191919!important;box-shadow:inset 0 0 0 2px #ff8c00;font-weight:800}
   .tab-cg,.tab-tp,.tab-fo,.tab-rc,.tab-rg,.tab-au{background:#8f9aa0!important;color:#fff;font-weight:700;letter-spacing:-.5px}
   .rcp,.tri th.rcp,.tri td.rcp{background:#9be3a6!important;color:#0d4a1a}
   .tri .s-rea{background:#f4c7c2}.tri .s-endo{background:#d8ecd9}.tri .s-visc{background:#dbe6f7}.tri .s-ortho{background:#f7e6c8}
@@ -273,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · temps par secteur</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · figure secteurs en PDF</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -428,7 +439,8 @@ header{position:relative}
       récupération / repos de sécurité = repos (<strong>0 h</strong>, la semaine reste comptée) ; temps partiel et jours non travaillés = repos prévu (<strong>0 h</strong>, semaine comptée en entier : heures réelles ; colonne « équiv. temps plein » pour comparer) ; congés, maladie et autres absences = périodes <strong>neutres</strong> (hors décompte).
       <strong>Plafond</strong> : 48 h par semaine <strong>en moyenne sur 4 mois</strong> (17 semaines glissantes, semaines neutres exclues) ; une semaine peut dépasser 48 h si la moyenne reste en dessous.
       Semaines civiles du lundi au dimanche ; « h / sem. » = heures ÷ semaines comptées (une semaine compte (5 − jours ouvrés neutres) ÷ 5 ; équivalent temps plein : jours de temps partiel retirés aussi). Seuls les trimestres dont la répartition est faite sont comptés ; les gardes viennent de la grille importée.</p>
-    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option><option value="sect">Temps par secteur (figure)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button></div>
+    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option><option value="sect">Temps par secteur (figure)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button><button class="btn ghost" id="hrPdf" style="margin-top:18px" title="Figure du temps par secteur sur une page A4 paysage : choisir « Enregistrer au format PDF » dans la fenêtre d'impression">Figure par secteur en PDF</button></div>
+    <h2 class="print-title" id="hrTitle" style="display:none"></h2>
     <div class="scroll"><div id="hrOut"></div></div>
   </div>
 </section>
@@ -3310,6 +3322,13 @@ function renderHeures(){
   out.innerHTML=h;
 }
 document.getElementById("hrPer").onchange=renderHeures;
+// export PDF (une page A4 paysage) de la figure « temps par secteur » : impression → « Enregistrer au format PDF »
+document.getElementById("hrPdf").onclick=()=>{const v=document.getElementById("hrView"), p=document.getElementById("hrPer");
+  if(v.value!=="sect"){v.value="sect"; renderHeures()}
+  document.getElementById("hrTitle").textContent="Temps passé par secteur · "+((p.options[p.selectedIndex]||{}).text||"");
+  const n=document.querySelectorAll("#hrOut .hrs-row").length, h=Math.max(2.6,Math.min(6,150/Math.max(1,n)-1.2));   // hauteur de barre (mm) pour tenir sur la page
+  document.body.style.setProperty("--hrs-h",h.toFixed(2)+"mm"); document.body.classList.add("print-hrs"); window.print()};
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-hrs"));
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
   const SS=hrSecs();
@@ -3414,19 +3433,22 @@ function renderTri(){
   if(cur) sel.value=cur; else{const d=new Date(), y=d.getFullYear()<y0?y0:d.getFullYear(); sel.value=`${y}-${Math.floor(d.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=0}
   const [y,t]=sel.value.split("-").map(Number), ws=svTriWeeks(y,t), out=document.getElementById("triOut"), v=svc();
   document.getElementById("triLegend").innerHTML=SV_SECT.map(x=>`<span class="s-${x.k}" style="padding:2px 8px;border-radius:4px">${TRI_L[x.k]} ${x.l}</span>`).join("")+TRI_ABS.map(x=>`<span class="tab-${x.k}" style="padding:2px 8px;border-radius:4px">${x.c} ${x.l}</span>`).join("")+
+    `<span class="hot" style="padding:2px 8px;border-radius:4px" title="Jour où il ne reste que 0 ou 1 MAR disponible : récupération ou temps partiel posé ce jour-là">r / tp un jour tendu (≤ 1 disponible)</span>`+
     `<span class="rcp" style="padding:2px 8px;border-radius:4px" title="Au moins 2 MAR présents non placés ce jour : une récupération peut être donnée">Récup. possible (≥ 2 non placés)</span>`;
   if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe (Équipe et absences › Équipe).</p>`; return}
   if(!svRepDone(t)){out.innerHTML=`<p class="empty">Répartition de secteur du T${t+1} non faite : planning non calculé (Équipe et absences › Répartition).</p>`; return}
   const weeks=svWeeks(ws[0],ws.length), days=weeks.flatMap(w=>w.days.map((d,i)=>({d,i,first:i===0,mon:w.monday})));
   const names=[...[1,2,3,4,5].map(nm),...v.team.map(m=>m.name).filter(n=>n&&![1,2,3,4,5].some(j=>svKey(nm(j))===svKey(n))).sort((a,b)=>a.localeCompare(b))];
   const fd=new Intl.DateTimeFormat("fr-FR",{day:"numeric"});
+  const tight=d=>!d.noRep&&!d.holiday&&(d.free||[]).length<=1;   // 0 ou 1 MAR disponible : récupérations et temps partiels mis en évidence
   const rcpOK=d=>!d.noRep&&!d.holiday&&(d.free||[]).length>=2;   // au moins 2 MAR présents non placés : récupération possible
   let h=`<table class="tri"><thead><tr><th></th>${weeks.map(w=>`<th colspan="${w.days.length}" class="wk" style="cursor:pointer" data-trw="${iso(w.monday)}">S${isoWeek(w.monday)}</th>`).join("")}</tr>`+
     `<tr><th>MAR</th>${days.map(x=>`<th class="${x.first?"wk":""}${rcpOK(x.d)?" rcp":""}" title="${fmtLong.format(x.d.date)}${rcpOK(x.d)?` · récupération possible (${x.d.free.length} non placés : ${esc(x.d.free.join(", "))})`:""}">${"LMMJV"[x.i]}<br>${fd.format(x.d.date)}</th>`).join("")}</tr></thead><tbody>`;
   for(const n of names){
     h+=`<tr><th scope="row">${esc(n)}</th>`+days.map(x=>{const d=x.d, cls=x.first?"wk":"";
       if(d.noRep) return `<td class="${cls}"></td>`;
-      const ab=d.absent.find(a=>svKey(a.name)===svKey(n)); if(ab){const t=triAbs(/R[ée]cup|repos/i.test(ab.motif)&&isRG(n,d.di)?"RG":ab.motif); return `<td class="ab tab-${t.k} ${cls}" title="${esc(n)} : ${esc(ab.motif)}">${t.c}</td>`}
+      const ab=d.absent.find(a=>svKey(a.name)===svKey(n)); if(ab){const t=triAbs(/R[ée]cup|repos/i.test(ab.motif)&&isRG(n,d.di)?"RG":ab.motif), hot=tight(d)&&(t.k==="rc"||t.k==="tp");
+        return `<td class="ab tab-${t.k}${hot?" hot":""} ${cls}" title="${esc(n)} : ${esc(ab.motif)}${hot?` · jour tendu (${(d.free||[]).length} MAR disponible${(d.free||[]).length>1?"s":""}) : récupération / temps partiel à revoir ?`:""}">${t.c}</td>`}
       const k=Object.keys(d.assign).find(k=>d.assign[k].includes(n)), cons=SV_CONS.find(c=>(d.cons[c.k]||[]).includes(n));
       if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
       return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
