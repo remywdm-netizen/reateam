@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · clic = pourquoi</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · effacer : message</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3032,8 +3032,10 @@ document.getElementById("svGen").onclick=()=>{const from=mondayOf(parse(document
   const tri=document.getElementById("svTri"), tl=tri.value?tri.options[tri.selectedIndex].text+" : ":"";
   svGenerate(from,n); renderSvc(); document.getElementById("svMsg").textContent=`${tl}planning généré pour ${n} semaine(s) à partir du ${fmtLong.format(from)}. Il ne change plus, même si les absences changent : régénérez si besoin.`};
 document.getElementById("svGenClear").onclick=()=>{const from=mondayOf(parse(document.getElementById("svFrom").value)), n=+document.getElementById("svWeeks").value, G=(state.svGen||{}).weeks||{};
-  const today=iso(new Date()), ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]&&iso(addDays(parse(k),4))>=today);   // semaines passées : figées if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré sur cette période."; return}
-  if(!confirm(`Effacer le planning généré de ${ks.length} semaine(s) ?`)) return; ks.forEach(k=>delete G[k]); save(); renderSvc()};
+  const today=iso(new Date()), ks=[...Array(n)].map((_,i)=>iso(addDays(from,7*i))).filter(k=>G[k]&&iso(addDays(parse(k),4))>=today);   // semaines passées : figées
+  if(!ks.length){document.getElementById("svMsg").textContent="Aucun planning généré à effacer sur cette période : ce qui est affiché est l'aperçu calculé (il se met à jour seul avec la répartition et les absences)."; return}
+  if(!confirm(`Effacer le planning généré de ${ks.length} semaine(s) ? L'aperçu calculé (mêmes règles, absences actuelles) restera affiché.`)) return; ks.forEach(k=>delete G[k]); save(); renderSvc();
+  document.getElementById("svMsg").textContent=`Planning généré effacé (${ks.length} semaine(s)) : l'aperçu calculé est affiché.`};
 // Nombre de MAR par secteur et par trimestre (répartition) : affichage et ajustement
 // fixé pour un trimestre (JPG : renfort d'endoscopie au T1 seulement)
 const svFixedAt=(m,t)=>(m.fixedT||[]).includes(t);
