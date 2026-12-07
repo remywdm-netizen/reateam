@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · sans optimisation</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · correctif secteur complet</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2773,7 +2773,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
           if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
           if(q==="vol") return 1;
           if(!q) return k==="endo"&&(x.sectors||[]).includes("endo")?2:3;
-          return 4};
+          const own=q==="reabloc"?svBloc(x):q; return own&&day.assign[own]&&rest(own)>0?5:4};   // jamais pris à son propre secteur qui manque encore de monde
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
         // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
         // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
@@ -2819,18 +2819,18 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       // pour garder les MAR polyvalents pour les secteurs suivants
       const rest=k=>target(k)-day.assign[k].length;
       svQ=Math.floor(D.date.getMonth()/3);
-      for(svPhase=1;svPhase<=2;svPhase++)
+      for(svPhase=1;svPhase<=2;svPhase++){ const skip=new Set();   // secteur sans candidat possible dans cette passe : on passe au suivant (sans arrêter la passe)
       for(let guard=0;guard<100;guard++){
-        const ok=mm=>!(svPhase===1&&overQ(mm));
-        const open=order.filter(k=>rest(k)>0&&pool.some(mm=>svEligible(mm,k)&&ok(mm)&&reaOK(mm,k))); if(!open.length) break;
+        const ok=mm=>!(svPhase===1&&(overQ(mm)||mm.last));   // (mêmes conditions que take : BP jamais en 1re passe)
+        const open=order.filter(k=>!skip.has(k)&&rest(k)>0&&pool.some(mm=>svEligible(mm,k)&&ok(mm)&&reaOK(mm,k))); if(!open.length) break;
         const prio=k=>["rea","endo"].includes(k)?-1000:0;
         open.sort((a,b)=>prio(a)-prio(b)||(pool.filter(mm=>svEligible(mm,a)).length-rest(a))-(pool.filter(mm=>svEligible(mm,b)).length-rest(b)));
         const k=open[0], flex=mm=>order.filter(q=>q!==k&&rest(q)>0&&svEligible(mm,q)).length;
-        const mm=take(k,x=>flex(x)*100000+sc(k)(x)); if(!mm) break;
+        const mm=take(k,x=>flex(x)*100000+sc(k)(x)); if(!mm){skip.add(k); continue}
         // MAR « en dernier » (BP) : s'il doit être placé, la maternité en priorité quand elle manque de quelqu'un
         if(mm.last&&k!=="mater"&&rest("mater")>0&&svEligible(mm,"mater")){put("mater",mm); continue}
         put(k,mm);
-      }
+      }}
       // BP (« en dernier ») placé hors maternité alors qu'un MAR d'un autre secteur complète la maternité : on les échange
       for(const k of Object.keys(day.assign)){ if(k==="mater") continue;
         for(const bn of day.assign[k].filter(n=>(team.find(x=>x.name===n)||{}).last)){
@@ -2998,7 +2998,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=2;
+const SV_ALG=3;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
