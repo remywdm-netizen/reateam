@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · sectorisé libre → réa</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · GR jamais en réa</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2648,6 +2648,8 @@ function svc(){
   if(!v.endoJPG&&v.team.some(m=>svKey(m.name)==="JPG")){v.endoJPG=1; v.team.forEach(m=>{const n=svKey(m.name);
     if(["NO","NP","NS"].includes(n)){m.noEndo=true; m.sectors=(m.sectors||[]).filter(k=>k!=="endo"); if(m.q) m.q=m.q.map(x=>x==="endo"?"":x); if(m.des) m.des=m.des.map(d=>d.map(x=>x==="endo"?"":x))}
     if(n==="JPG"&&!(m.sectors||[]).includes("endo")) m.sectors=[...(m.sectors||[]),"endo"]})}
+  // GR ne va jamais en réa (une fois)
+  v.team.forEach(m=>{if(svKey(m.name)==="GR") m.noRea=true});
   // NO, NP, NS peuvent aller partout (endoscopie comprise) : levée de l'exclusion (une fois)
   if(!v.noEndoOff){v.noEndoOff=1; v.team.forEach(m=>{if(m.noEndo){delete m.noEndo; if(!(m.sectors||[]).includes("endo")) m.sectors=[...(m.sectors||[]),"endo"]}})}
   // JPG : renfort d'endoscopie, réparti « Endoscopies » sur les 4 trimestres et non déplacé par l'optimisation (une fois)
@@ -2702,7 +2704,8 @@ const svBloc=m=>svQ<0?"":svIsRot(m)?((svCur||svc()).rotBloc||[])[svQ]||"endo":m.
 function svEligible(m,k){const nd=(svCur||svc()).needs[k]||{}, q=svQuarter(m), rb=q==="reabloc"&&(k==="rea"||k===svBloc(m));
   if(nd.spec) return (m.specs||[]).some(s=>svKey(s)===svKey(nd.spec))&&(svPhase===2||!q||q==="vol"||q===k||rb);
   if(m.onlyRea) return k==="rea";   // LC : réanimation uniquement
-  if(m.noEndo&&k==="endo") return false;   // MAR exclu de l'endoscopie (NO, NP, NS)
+  if(m.noEndo&&k==="endo") return false;
+  if(m.noRea&&k==="rea") return false;   // GR : jamais en réa   // MAR exclu de l'endoscopie (NO, NP, NS)
   // réa : seul LC (réparti en réa) est fixe ; le 3e poste est pris en priorité par un MAR du viscéral, puis par les volants
   if(k==="rea") return q==="rea"||rb||q==="visc"||svPhase===2;   // 2e passe : tout MAR libre peut compléter la réa (sectorisé libre avant les volants)
   if(svPhase===1&&q==="vol") return false;   // volants : seulement pour compléter les postes non pourvus (phase 2)
@@ -2779,7 +2782,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
         // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
         // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
-        if(x.last&&svPhase===2&&k!=="__any"){const nd=(v.needs[k]||{}), hard=m=>!m.last&&(!m.onlyRea||k==="rea")&&!(m.noEndo&&k==="endo")&&(!nd.spec||(m.specs||[]).some(z=>svKey(z)===svKey(nd.spec)));
+        if(x.last&&svPhase===2&&k!=="__any"){const nd=(v.needs[k]||{}), hard=m=>!m.last&&(!m.onlyRea||k==="rea")&&!(m.noRea&&k==="rea")&&!(m.noEndo&&k==="endo")&&(!nd.spec||(m.specs||[]).some(z=>svKey(z)===svKey(nd.spec)));
           const alt=pool.filter(hard).sort((a,b)=>score(a)-score(b)||a.name.localeCompare(b.name))[0]; if(alt) x=alt}
         pool=pool.filter(mm=>mm!==x); return x};
       // les 5 MAR du roulement réa / endo, présents et hors réa, vont d'abord en endoscopie
@@ -3000,7 +3003,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=4;
+const SV_ALG=5;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
