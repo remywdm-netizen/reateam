@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · pourquoi ce placement</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · secteur puis volants</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2771,10 +2771,13 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
         // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), volants, sans répartition, MAR d'autres secteurs
         const nr=x=>{const q=svQuarter(x);
-          if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:2;
+          // réa : LC, viscéral en surnombre, volants, puis les autres
+          if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:q==="vol"?2:!q?3:4;
+          // autres secteurs : toujours le MAR du secteur, puis les volants, avant tout MAR réparti dans un autre secteur
           if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
-          if(k==="endo"&&(x.sectors||[]).includes("endo")&&!x.noEndo) return 1;
-          return q==="vol"?2:!q?3:4};
+          if(q==="vol") return 1;
+          if(!q) return k==="endo"&&(x.sectors||[]).includes("endo")?2:3;
+          return 4};
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
         // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
         // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
