@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · correctif secteur complet</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · sectorisé libre → réa</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2704,7 +2704,7 @@ function svEligible(m,k){const nd=(svCur||svc()).needs[k]||{}, q=svQuarter(m), r
   if(m.onlyRea) return k==="rea";   // LC : réanimation uniquement
   if(m.noEndo&&k==="endo") return false;   // MAR exclu de l'endoscopie (NO, NP, NS)
   // réa : seul LC (réparti en réa) est fixe ; le 3e poste est pris en priorité par un MAR du viscéral, puis par les volants
-  if(k==="rea") return q==="rea"||rb||q==="visc"||(svPhase===2&&q==="vol");
+  if(k==="rea") return q==="rea"||rb||q==="visc"||svPhase===2;   // 2e passe : tout MAR libre peut compléter la réa (sectorisé libre avant les volants)
   if(svPhase===1&&q==="vol") return false;   // volants : seulement pour compléter les postes non pourvus (phase 2)
   if(svPhase===1&&q) return q===k||rb;
   return true}   // tous les MAR peuvent travailler partout (phase 2 : compléter les postes non pourvus)
@@ -2767,13 +2767,15 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         // en réa : LC d'abord, puis les MAR du viscéral (à tour de rôle), puis les volants
         // priorité pour compléter un secteur : MAR du secteur, (endoscopie : renfort habituel), volants, sans répartition, MAR d'autres secteurs
         const nr=x=>{const q=svQuarter(x);
-          // réa : LC, viscéral en surnombre, volants, puis les autres
-          if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:q==="vol"?2:!q?3:4;
+          // réa : LC, viscéral en surnombre, puis tout MAR sectorisé non placé dans son secteur (son secteur est complet),
+          // avant les volants (qui complètent les autres secteurs), puis les MAR sans répartition
+          const own=q==="reabloc"?svBloc(x):q;
+          if(k==="rea") return q==="rea"||x.onlyRea?0:q==="visc"?1:own&&q!=="vol"&&day.assign[own]&&rest(own)<=0?2:q==="vol"?3:!q?4:5;
           // autres secteurs : toujours le MAR du secteur, puis les volants, avant tout MAR réparti dans un autre secteur
           if(q===k||(q==="reabloc"&&svBloc(x)===k)) return 0;
           if(q==="vol") return 1;
           if(!q) return k==="endo"&&(x.sectors||[]).includes("endo")?2:3;
-          const own=q==="reabloc"?svBloc(x):q; return own&&day.assign[own]&&rest(own)>0?5:4};   // jamais pris à son propre secteur qui manque encore de monde
+          return own&&day.assign[own]&&rest(own)>0?5:4};   // jamais pris à son propre secteur qui manque encore de monde
         c.sort((a,b)=>(!!a.last-!!b.last)||overQ(a)-overQ(b)||nr(a)-nr(b)||S.get(a)-S.get(b)||a.name.localeCompare(b.name)); let x=c[0];
         // un MAR présent et non placé passe toujours avant un MAR « en dernier » (BP), même hors des règles de secteur
         // (restent obligatoires : LC réa uniquement, pas d'endoscopie pour NO / NP / NS, spécificité exigée)
@@ -2998,7 +3000,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=3;
+const SV_ALG=4;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
