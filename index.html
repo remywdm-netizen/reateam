@@ -284,7 +284,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · semaines générées recalculées</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · clic = pourquoi</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -391,7 +391,7 @@ header{position:relative}
     <label>Trimestre<select id="triSel"></select></label>
     <button class="btn ghost" id="triPrint" style="margin-top:18px">Imprimer</button>
   </div>
-  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; absences en gris avec une lettre selon le type : ca congé, tp temps partiel / non travaillé, f formation, r récupération, rg repos de garde, · autre (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une colonne : la semaine dans le service complet.</p>
+  <p class="note" style="margin:-6px 0 12px">Tout le service sur un trimestre : une ligne par MAR, une colonne par jour ouvré. Lettre = secteur du jour (R réa, E endoscopie, V viscéral, O ortho, L ORL / ophtalmo, C cardio / radio inter., M maternité, P pédiatrie) ; * = consultation ; absences en gris avec une lettre selon le type : ca congé, tp temps partiel / non travaillé, f formation, r récupération, rg repos de garde, · autre (motif au survol) ; vide = non placé. Dernière ligne : alertes du jour. Clic sur une case : pourquoi chaque MAR est placé là ce jour-là. Clic sur une semaine : la semaine dans le service complet.</p>
   <h2 class="print-title" id="triTitle" style="display:none"></h2>
   <div class="legend" id="triLegend"></div>
   <div class="scroll"><div id="triOut"></div></div>
@@ -3466,7 +3466,7 @@ function renderTri(){
         return `<td class="ab tab-${t.k}${hot?" hot":""} ${cls}" title="${esc(n)} : ${esc(ab.motif)}${hot?` · jour tendu (${(d.free||[]).length} MAR disponible${(d.free||[]).length>1?"s":""}) : récupération / temps partiel à revoir ?`:""}">${t.c}</td>`}
       const k=Object.keys(d.assign).find(k=>d.assign[k].includes(n)), cons=SV_CONS.find(c=>(d.cons[c.k]||[]).includes(n));
       if(!k) return `<td class="${cls}"${cons?` title="${esc(cons.l)}"`:""}>${cons?"*":""}</td>`;
-      return `<td class="s-${k} ${cls}" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}${d.why&&d.why[n]?"\nPourquoi : "+esc(d.why[n]):""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
+      return `<td class="s-${k} ${cls}" data-trc="${d.di}|${esc(n)}" style="cursor:pointer" title="${esc(n)} : ${esc(svSectLabel(k))}${cons?" · "+esc(cons.l):""}${(d.libC||[]).includes(n)||(d.libImp||[]).includes(n)?" (lib)":""}${(d.blocLib||[]).includes(n)?" · bloc lib l'après-midi":""}${d.why&&d.why[n]?"\nPourquoi : "+esc(d.why[n]):""}">${TRI_L[k]||"?"}${cons?"*":""}</td>`}).join("")+`</tr>`}
   h+=[["rea","Garde réa"],["anes","Garde anesth."]].map(([k,l])=>`<tr><th scope="row">${l}</th>${days.map(x=>`<td class="${x.first?"wk":""}" style="font-size:.62rem">${esc(gardeOf(iso(x.d.date))[k]||"")}</td>`).join("")}</tr>`).join("");
   h+=`<tr><th scope="row">Non placés <small class="note">(≥ 2 : récup.)</small></th>${days.map(x=>{const f=x.d.noRep||x.d.holiday?[]:(x.d.free||[]); return `<td class="${x.first?"wk":""}${rcpOK(x.d)?" rcp":""}" title="${esc(f.join(", "))}" style="font-weight:700">${f.length||""}</td>`}).join("")}</tr>`;
   triDays={}; days.forEach(x=>triDays[iso(x.d.date)]=x.d);
@@ -3478,7 +3478,16 @@ document.getElementById("triPrint").onclick=()=>{const s=document.getElementById
   document.body.classList.add("print-tri"); window.print()};
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-tri"));
 let triDays={};
-document.getElementById("triOut").onclick=e=>{const a=e.target.closest("[data-tral]");
+document.getElementById("triOut").onclick=e=>{
+  const c=e.target.closest("[data-trc]");
+  if(c){const [di,n]=c.dataset.trc.split("|"), d=triDays[di], box=document.getElementById("triDetail"); if(!d||!box) return;
+    const sec=k=>svSectLabel(k), rows=Object.entries(d.assign).flatMap(([k,ns])=>ns.map(x=>({x,k}))).sort((a,b)=>(a.x===n?-1:b.x===n?1:0)||a.k.localeCompare(b.k)||a.x.localeCompare(b.x));
+    box.innerHTML=`<div class="panel" style="border-left:4px solid var(--accent);margin-top:12px"><h3 style="margin:0 0 6px">${DAYS[d.date.getDay()-1]} ${fmtLong.format(d.date)} · pourquoi ces placements ?</h3>
+      <table class="list" style="width:auto"><thead><tr><th>MAR</th><th>Secteur</th><th>Pourquoi</th></tr></thead><tbody>${rows.map(r=>`<tr${r.x===n?' style="font-weight:700;background:#fff7d6"':""}><td>${esc(r.x)}</td><td>${esc(sec(r.k))}</td><td>${esc((d.why||{})[r.x]||"(semaine générée avec une ancienne version : régénérez-la pour voir la raison)")}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin:6px 0 0">Non placés : <strong>${(d.free||[]).map(esc).join(", ")||"aucun"}</strong></p>
+      <div class="row" style="margin-top:8px"><button class="btn small ghost" data-trclose="1">Fermer</button></div></div>`;
+    box.scrollIntoView({behavior:"smooth",block:"nearest"}); return}
+  const a=e.target.closest("[data-tral]");
   if(a){const di=a.dataset.tral, d=triDays[di], box=document.getElementById("triDetail"); if(!d||!box) return;
     box.innerHTML=`<div class="panel" style="border-left:4px solid var(--crit);margin-top:12px"><h3 style="margin:0 0 6px">${DAYS[d.date.getDay()-1]} ${fmtLong.format(d.date)} · ${d.alerts.length} alerte(s)</h3>
       <ul style="margin:0 0 8px 18px">${d.alerts.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
