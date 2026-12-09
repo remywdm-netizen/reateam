@@ -298,7 +298,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · PDF secteurs sur une page</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · conseil volants</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -602,6 +602,10 @@ header{position:relative}
     <h3 style="margin:16px 0 6px">Besoin et ressources en ETP</h3>
     <p class="note">Besoin : nombre moyen de MAR à placer par jour (salles ÷ salles par MAR, plus les consultations de la demi-journée la plus chargée), divisé par le taux de présence d'un temps plein sur le trimestre (congés, repos de garde, formations… déduits). Ressources : quotités des MAR répartis dans le secteur ; chaque MAR du roulement compte pour 3/5 dans le bloc du trimestre et 2/5 en réa ; LC en réa. Volants et MAR sans répartition à part. En rouge : besoin non couvert par la répartition.</p>
     <div class="scroll"><div id="svEtp"></div></div>
+    <h3 style="margin:16px 0 6px">Conseil volants</h3>
+    <p class="note">Pour le trimestre choisi, chaque volant (hors BP) est testé dans le secteur où il passe le plus de journées : le trimestre est recalculé avec ce changement. Seules les propositions qui n'ajoutent aucune alerte sont gardées, un volant à la fois, par ordre d'intérêt. Rien n'est modifié avant « Appliquer » ; pour revenir en arrière, remettre « Volant » dans l'équipe. Les MAR répartis dans un secteur ne sont jamais déplacés.</p>
+    <div class="row"><label>Trimestre<select id="vaTri"></select></label><button class="btn" id="vaRun">Conseil volants</button><span class="note" id="vaProg" role="status"></span></div>
+    <div id="vaOut"></div>
   <div class="panel">
     <h2>Desiderata de secteur</h2>
     <p class="note">Pour chaque MAR et chaque trimestre : 1er et 2e choix de secteur. L'optimisation du nombre de MAR par secteur les respecte en priorité (1er choix, sinon 2e choix) ; un MAR n'est mis hors de ses choix que si cela réduit nettement les manques. L'ajustement d'un nombre de MAR prend d'abord les MAR qui ont choisi ce secteur.</p>
@@ -2695,6 +2699,7 @@ function showTab(t,sub){
   if(sec==="cons") renderCons();
   if(sec==="trame") renderTrame();
   if(sec==="service"||sec==="team"||sec==="needs"||sec==="rep") renderSvc();
+  if(sec==="rep"){const vt=document.getElementById("vaTri"); if(vt) triOptions(vt)}
   if(sec==="ind") renderIndispo();
   if(sec==="secteur") renderSector();
   if(sec==="tri") renderTri();
@@ -3249,6 +3254,42 @@ function svSetCount(k,t,want){
     moves.push(`${m.name} : ${qLabel(k)} → ${qLabel(alt)}`); setQ(m,alt)}
   return {moves,got:inK().length};
 }
+/* ---------- Conseil volants ---------- */
+// mesure d'un trimestre : alertes, journées de BP (« en dernier »), journées présentes non placées
+function vaMeasure(from,n){let al=0,last=0,free=0; const L=new Set(svc().team.filter(m=>m.last).map(m=>svKey(m.name)));
+  svPlan(from,n,true).forEach(w=>w.days.forEach(d=>{ if(d.noRep||d.holiday) return; al+=d.alerts.length;
+    Object.values(d.assign).forEach(l=>l.forEach(x=>{if(L.has(svKey(x))) last++})); free+=(d.free||[]).filter(x=>!L.has(svKey(x))).length}));
+  return {al,last,free}}
+let vaProp=null;
+async function vaRun(y,t){const v=svc(), ws=svTriWeeks(y,t), from=ws[0], n=ws.length, prog=document.getElementById("vaProg");
+  const vols=v.team.filter(m=>m.name&&!m.last&&(m.q||[])[t]==="vol"); if(!vols.length) return {y,t,base:null,list:[],vols:0};
+  // secteur où chaque volant passe le plus de journées (planning actuel)
+  const cnt={}; vols.forEach(m=>cnt[m.name]={});
+  svPlan(from,n,true).forEach(w=>w.days.forEach(d=>Object.entries(d.assign).forEach(([k,l])=>l.forEach(x=>{if(cnt[x]) cnt[x][k]=(cnt[x][k]||0)+1}))));
+  const base=vaMeasure(from,n), list=[]; let i=0;
+  for(const m of vols){ prog.textContent=`Calcul… ${++i} / ${vols.length}`; await new Promise(r=>setTimeout(r,0));
+    const tot=Object.values(cnt[m.name]).reduce((a,b)=>a+b,0), best=Object.entries(cnt[m.name]).filter(([k])=>k!=="rea").sort((a,b)=>b[1]-a[1])[0];
+    if(!best||!tot) continue;
+    const [k,nk]=best, old=m.q.slice(); m.q[t]=k; let r; try{ r=vaMeasure(from,n) } finally { m.q=old }
+    list.push({name:m.name,k,nk,tot,share:nk/tot,after:r,dal:r.al-base.al,dlast:r.last-base.last,dfree:r.free-base.free})}
+  prog.textContent="";
+  const ok=list.filter(x=>x.dal<=0).sort((a,b)=>a.dal-b.dal||a.dlast-b.dlast||b.share-a.share||a.dfree-b.dfree);
+  return {y,t,base,list:ok,rejected:list.filter(x=>x.dal>0),vols:vols.length}}
+function vaRender(r){const el=document.getElementById("vaOut"); if(!r){el.innerHTML=""; return}
+  if(!r.vols){el.innerHTML=`<p class="empty">Aucun volant au T${r.t+1} ${r.y} (hors BP).</p>`; return}
+  const sg=x=>x>0?"+"+x:String(x), pc=x=>Math.round(x*100)+" %";
+  el.innerHTML=`<p class="note">Situation actuelle du T${r.t+1} ${r.y} : ${r.base.al} alertes, ${r.base.last} journées de BP, ${r.base.free} journées non placées.</p>`+
+    (r.list.length?`<table class="list"><thead><tr><th>Volant</th><th>Proposition</th><th class="num">Part de ses journées</th><th class="num">Alertes</th><th class="num">Journées BP</th><th class="num">Non placés</th><th></th></tr></thead><tbody>`+
+      r.list.map((x,i)=>`<tr><td><strong>${esc(x.name)}</strong></td><td>Volant → ${esc(svSectLabel(x.k))} au T${r.t+1}</td><td class="num">${pc(x.share)} (${x.nk} / ${x.tot} j)</td><td class="num">${r.base.al} → ${x.after.al} (${sg(x.dal)})</td><td class="num">${sg(x.dlast)}</td><td class="num">${sg(x.dfree)}</td><td><button class="btn small" data-va="${i}">Appliquer</button></td></tr>`).join("")+`</tbody></table>`
+      :`<p class="note">Aucune proposition : répartir un volant dans son secteur principal ajouterait des alertes. Les volants sont utiles tels quels ce trimestre.</p>`)+
+    (r.rejected.length?`<p class="note">Non proposés (ajouteraient des alertes) : ${r.rejected.map(x=>`${esc(x.name)} → ${esc(svSectLabel(x.k))} (${sg(x.dal)} alerte${Math.abs(x.dal)>1?"s":""})`).join(" ; ")}.</p>`:"")}
+document.getElementById("vaRun").onclick=async e=>{const [y,t]=document.getElementById("vaTri").value.split("-").map(Number); e.target.disabled=true;
+  try{ vaProp=await vaRun(y,t); vaRender(vaProp) } finally { e.target.disabled=false }};
+document.getElementById("vaOut").addEventListener("click",e=>{const b=e.target.closest("[data-va]"); if(!b||!vaProp) return; const x=vaProp.list[+b.dataset.va], t=vaProp.t;
+  const m=svc().team.find(z=>z.name===x.name); if(!m) return;
+  if(!confirm(`Répartir ${x.name} en ${svSectLabel(x.k)} au T${t+1} (au lieu de Volant) ?`)) return;
+  m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[t]=x.k; save(); renderSvc();
+  document.getElementById("vaOut").innerHTML=`<p class="note" style="color:var(--accent);font-weight:700">${esc(x.name)} est réparti en ${esc(svSectLabel(x.k))} au T${t+1}. Relancez « Conseil volants » pour une autre proposition.</p>`; vaProp=null});
 const qLabel=q=>q==="vol"?"Volant":q==="reabloc"?"Réa / bloc":q?svSectLabel(q):"—";
 /* ---------- Consultations libérales ---------- */
 // Patients libéraux : { id, sect (consultation : c_endo…), consult 'AAAA-MM-JJ', slot 'lun1|lun2|mar|mer|jeu1|jeu2…', bloc 'AAAA-MM-JJ', nb, info, donneA:[{mar,nb}], mar? (correction à la main) }
