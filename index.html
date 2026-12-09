@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · volants avant sans répartition</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · JPG en viscéral</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -2714,6 +2714,8 @@ function svc(){
   // JPG : renfort d'endoscopie, réparti « Endoscopies » sur les 4 trimestres et non déplacé par l'optimisation (une fois)
   if(!v.jpgFix2&&v.team.some(m=>svKey(m.name)==="JPG")){v.jpgFix2=1; v.team.forEach(m=>{if(svKey(m.name)==="JPG"){
     const q=m.q||["","","",""]; m.q=["endo",...[1,2,3].map(i=>v.jpgFix&&q[i]==="endo"?"":(q[i]||""))]; delete m.fixed; m.fixedT=[0]}})}
+  // JPG réparti en viscéral au T1 (une fois ; après l'ancienne règle « renfort d'endoscopie » ; modifiable ensuite dans l'équipe)
+  if(!v.jpgViscT1&&v.team.some(m=>svKey(m.name)==="JPG")){v.jpgViscT1=1; v.team.forEach(m=>{if(svKey(m.name)==="JPG"){m.q=[0,1,2,3].map(i=>(m.q||[])[i]||""); m.q[0]="visc"; m.qb=[0,1,2,3].map(i=>(m.qb||[])[i]||""); m.qb[0]=""; delete m.fixedT; if(!(m.sectors||[]).includes("visc")) m.sectors=[...(m.sectors||[]),"visc"]}})}
   if(!Array.isArray(v.rotBloc)) v.rotBloc=["endo","endo","endo","endo"];
   if(!v.rbT1){v.rbT1=1; for(const j of [1,2,3,4,5]){const m=v.team.find(x=>svKey(x.name)===svKey(nm(j))); if(m&&!(m.q||[])[0]){m.q=[0,1,2,3].map(x=>(m.q||[])[x]||""); m.qb=[0,1,2,3].map(x=>(m.qb||[])[x]||""); m.q[0]="reabloc"; m.qb[0]="endo"}}}
   // SW s'appelle WS dans la grille des gardes : renommage appliqué une fois (équipe et indisponibilités)
@@ -3086,7 +3088,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=11;
+const SV_ALG=12;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
