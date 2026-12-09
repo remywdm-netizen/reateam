@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · CPA en consult. pédiatrie</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · consult. pédiatrie 10h-12h</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -401,7 +401,7 @@ header{position:relative}
 <section id="tab-lib" hidden>
   <div class="panel">
     <h2>Blocs programmés (CPA → bloc)</h2>
-    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens, inscrite sur la ligne « Consult. pédiatrie ») puis le bloc. Le jour de la CPA, il reste dans son secteur habituel, qui garde un MAR de plus le matin pour la sécurité du bloc ; le jour du bloc, il est placé dans le secteur du bloc (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
+    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens, inscrite sur la ligne « Consult. pédiatrie », 10h-12h) puis le bloc. Le jour de la CPA, il reste dans son secteur habituel, qui garde un MAR de plus le matin pour la sécurité du bloc ; le jour du bloc, il est placé dans le secteur du bloc (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
     <div class="row">
       <label>Chirurgien<input type="text" id="boChir" placeholder="ex. Lazard"></label>
       <label>CPA<input type="date" id="boCpa"></label>
@@ -2680,7 +2680,7 @@ const SV_CONS=[{k:"c_visc",l:"Consult. visc. / uro.",row:25,sect:"visc"},{k:"c_e
 const SV_NEEDS={rea:{rooms:[3,3,3,3,3],per:1},endo:{rooms:[3,3,3,3,3],per:1},visc:{rooms:[5,5,5,5,5],per:2},ortho:{rooms:[2,2,2,2,2],per:2},
   orl:{rooms:[2,2,2,2,2],per:2},radio:{rooms:[1,1,1,1,1],per:2},mater:{rooms:[1,1,1,1,1],per:1},pedia:{rooms:[0,0,0,0,0],per:2,spec:"Pédia"}};
 // horaire des consultations : vide = après-midi ; « matin » ou une heure avant midi (ex. « 10h-12h ») = le matin
-const SV_HDEF={c_ortho:["","","","","10h-12h"],c_orl:["","matin","matin","matin","matin"],c_mater:["","matin","","matin",""]};
+const SV_HDEF={c_ortho:["","","","","10h-12h"],c_orl:["","matin","matin","matin","matin"],c_mater:["","matin","","matin",""],c_pedia:["10h-12h","10h-12h","10h-12h","10h-12h","10h-12h"]};
 const svMorning=h=>/matin/i.test(h||"")||(/^\s*(\d{1,2})\s*h/.test(h||"")&&+(h.match(/(\d{1,2})\s*h/)[1])<12);
 const SV_CDEF={c_visc:[2,1,1,1,0],c_endo:[2,1,1,2,0],c_ortho:[0,1,1,0,1],c_orl:[0,1,1,1,1],c_poly:[0,0,1,1,0],c_mater:[0,1,0,1,0],c_pedia:[0,0,0,0,0]};
 function svc(){
@@ -2699,6 +2699,8 @@ function svc(){
     if(n==="JPG"&&!(m.sectors||[]).includes("endo")) m.sectors=[...(m.sectors||[]),"endo"]})}
   // plus de MAR « fixe » dans la répartition (l'optimisation est supprimée) : JPG se règle comme les autres (une fois)
   if(!v.noFixed){v.noFixed=1; v.team.forEach(m=>{delete m.fixedT; delete m.fixed})}
+  // consultation de pédiatrie (dont CPA des blocs programmés) : le matin, 10h-12h (une fois)
+  if(!v.pediaAM){v.pediaAM=1; v.chours=v.chours||{}; v.chours.c_pedia=["10h-12h","10h-12h","10h-12h","10h-12h","10h-12h"]}
   // GR ne va jamais en réa (une fois)
   v.team.forEach(m=>{if(svKey(m.name)==="GR") m.noRea=true});
   // NO, NP, NS peuvent aller partout (endoscopie comprise) : levée de l'exclusion (une fois)
@@ -3078,7 +3080,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=8;
+const SV_ALG=9;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
