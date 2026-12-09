@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · détail réa = planning général</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · CPA en consult. pédiatrie</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -401,7 +401,7 @@ header{position:relative}
 <section id="tab-lib" hidden>
   <div class="panel">
     <h2>Blocs programmés (CPA → bloc)</h2>
-    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens) puis le bloc. Le jour de la CPA, il reste dans son secteur habituel, qui garde un MAR de plus le matin pour la sécurité du bloc ; le jour du bloc, il est placé dans le secteur du bloc (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
+    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens, inscrite sur la ligne « Consult. pédiatrie ») puis le bloc. Le jour de la CPA, il reste dans son secteur habituel, qui garde un MAR de plus le matin pour la sécurité du bloc ; le jour du bloc, il est placé dans le secteur du bloc (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
     <div class="row">
       <label>Chirurgien<input type="text" id="boChir" placeholder="ex. Lazard"></label>
       <label>CPA<input type="date" id="boCpa"></label>
@@ -2937,7 +2937,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
             if(isL){day.libImp=day.libImp.map(x=>x===cur?alt:x); if(day.libC) day.libC=day.libC.map(x=>x===cur?alt:x); libWeek.add(alt); const k2=iso(tgt); blocSwap[k2]=[cur,alt]; if(libBloc[k2]) libBloc[k2]=libBloc[k2].map(x=>x===cur?alt:x)}}})}
       const isEndoMAR=mm=>!mm.noEndo&&(svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo"));
       // CPA des blocs programmés (mercredi matin) : le MAR quitte son secteur le matin ; contrôle de la sécurité du bloc
-      boCons.forEach(([nn,L,what])=>{ const k=Object.keys(day.assign).find(q=>day.assign[q].includes(nn)), c=SV_CONS.find(x=>x.sect===(L[0].sect||boSectOf(L[0].chir)));
+      boCons.forEach(([nn,L,what])=>{ const k=Object.keys(day.assign).find(q=>day.assign[q].includes(nn)), c=SV_CONS.find(x=>x.k==="c_pedia");   // CPA de pédiatrie : ligne « Consult. pédiatrie »
         if(!k){day.alerts.push(`${what} : ${nn} non placé ce jour-là`); return}
         if(c&&!day.cons[c.k].includes(nn)) day.cons[c.k].push(nn); inConsM.add(nn); if(cnt[nn]) cnt[nn].__cons=cc(nn)+1;
         day.why[nn]=(day.why[nn]?day.why[nn]+" ; ":"")+what+" le matin";
@@ -3078,7 +3078,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=7;
+const SV_ALG=8;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
