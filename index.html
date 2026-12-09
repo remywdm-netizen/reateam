@@ -242,7 +242,9 @@ header{position:relative}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
   .hrs{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
-  .hrs-row{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}
+  .hrs-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center}
+  .hrs-attr{display:block;font-weight:400;font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hrs-attr i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
   .hrs-name{font-weight:600;font-size:.85rem;color:var(--ink,#191919);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hrs-name small{display:block;font-weight:400;color:var(--muted);font-size:.72rem}
   .hrs-bar{display:flex;gap:2px;height:24px;min-width:0}
@@ -256,9 +258,9 @@ header{position:relative}
     body.print-hrs #tab-heures .scroll{overflow:visible}
     body.print-hrs #hrTitle{display:block!important;margin:0 0 2mm;font-size:13pt}
     body.print-hrs .hrs{gap:1.2mm;margin:2mm 0 0}
-    body.print-hrs .hrs-row{grid-template-columns:22mm 1fr;gap:3mm;break-inside:avoid}
+    body.print-hrs .hrs-row{grid-template-columns:42mm 1fr;gap:3mm;break-inside:avoid}
     body.print-hrs .hrs-bar{height:var(--hrs-h,5mm)}
-    body.print-hrs .hrs-name{font-size:8pt;line-height:1} body.print-hrs .hrs-name small{display:inline;margin-left:2mm;font-size:7pt}
+    body.print-hrs .hrs-name{font-size:8pt;line-height:1} body.print-hrs .hrs-name small{display:inline;margin-left:2mm;font-size:7pt} body.print-hrs .hrs-attr{display:inline;margin-left:2mm;font-size:7pt} body.print-hrs .hrs-attr i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body.print-hrs .hrs-seg{font-size:7pt;border-radius:1mm}
     body.print-hrs .hrs-legend{font-size:8pt;margin:0 0 1mm}}
   .tri td.ab{background:#c9cfd2;color:#fff}
@@ -284,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 7 déc. · GR jamais en réa</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · secteur attribué sur la figure</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3223,17 +3225,24 @@ function hrRows(per){
 const HR_SEC_COL=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"], HR_FREE_COL="#b9c1c5";
 const hrSecs=()=>[...SV_SECT.map((x,i)=>({k:x.k,l:x.l,c:HR_SEC_COL[i%8]})),{k:"__free",l:"Présent non placé",c:HR_FREE_COL}];
 const hrInk=c=>{const n=parseInt(c.slice(1),16), L=(0.2126*(n>>16)+0.7152*(n>>8&255)+0.0722*(n&255))/255; return L>0.55?"#191919":"#fff"};
-function hrSectHTML(rows){
+// secteur d'attribution du MAR sur la période (répartition par trimestre) ; plusieurs trimestres : « T1 Ortho · T2 ORL »
+function hrAttr(name,qs){const m=svc().team.find(x=>svKey(x.name)===svKey(name)); if(!m) return {txt:"",k:""};
+  const one=t=>svIsRot(m)?"Réa / bloc":m.onlyRea?"Réanimation":m.last?"En dernier":qLabel((m.q||[])[t]||"");
+  const ks=t=>svIsRot(m)||m.last?"":m.onlyRea?"rea":((m.q||[])[t]==="vol"||(m.q||[])[t]==="reabloc"?"":(m.q||[])[t]||"");
+  const L=qs.map(one), same=L.every(x=>x===L[0]);
+  return {txt:same?L[0]:qs.map((t,i)=>`T${t+1} ${L[i]}`).join(" · "),k:same?ks(qs[0]):""}}
+function hrSectHTML(rows,qs){
   const S=hrSecs(), list=rows.filter(r=>S.some(x=>r.sec[x.k]));
   if(!list.length) return `<p class="empty">Aucune journée placée sur la période.</p>`;
   const legend=`<div class="hrs-legend">${S.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.l)}</span>`).join("")}</div>`;
   const bars=list.map(r=>{const tot=S.reduce((a,x)=>a+(r.sec[x.k]||0),0), parts=S.filter(x=>r.sec[x.k]);
     const aria=`${r.name} : `+parts.map(x=>`${x.l} ${r.sec[x.k]} j (${Math.round(r.sec[x.k]/tot*100)} %)`).join(", ");
-    return `<div class="hrs-row"><div class="hrs-name">${esc(r.name)}<small>${tot} j</small></div><div class="hrs-bar" role="img" aria-label="${esc(aria)}">`+
+    const at=hrAttr(r.name,qs||[0]), col=(S.find(x=>x.k===at.k)||{}).c;
+    return `<div class="hrs-row"><div class="hrs-name" title="Secteur attribué : ${esc(at.txt)}">${esc(r.name)}<small>${tot} j</small><span class="hrs-attr">${col?`<i style="background:${col}"></i>`:""}${esc(at.txt)}</span></div><div class="hrs-bar" role="img" aria-label="${esc(aria)}">`+
       parts.map(x=>{const n=r.sec[x.k], pc=n/tot*100; return `<div class="hrs-seg" style="flex:${n} 1 0;background:${x.c};color:${hrInk(x.c)}" title="${esc(r.name)} · ${esc(x.l)} : ${n} j (${Math.round(pc)} %)">${pc>=9?Math.round(pc)+" %":""}</div>`}).join("")+`</div></div>`}).join("");
-  const table=`<details class="hrs-table"><summary>Tableau des journées par secteur</summary><div class="scroll"><table><thead><tr><th>MAR</th>${S.map(x=>`<th>${esc(x.l)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
-    list.map(r=>`<tr><td>${esc(r.name)}</td>${S.map(x=>`<td class="num">${r.sec[x.k]||""}</td>`).join("")}<td class="num"><strong>${S.reduce((a,x)=>a+(r.sec[x.k]||0),0)}</strong></td></tr>`).join("")+`</tbody></table></div></details>`;
-  return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Survol : nombre de journées et pourcentage. Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
+  const table=`<details class="hrs-table"><summary>Tableau des journées par secteur</summary><div class="scroll"><table><thead><tr><th>MAR</th><th>Secteur attribué</th>${S.map(x=>`<th>${esc(x.l)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+    list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(hrAttr(r.name,qs||[0]).txt)}</td>${S.map(x=>`<td class="num">${r.sec[x.k]||""}</td>`).join("")}<td class="num"><strong>${S.reduce((a,x)=>a+(r.sec[x.k]||0),0)}</strong></td></tr>`).join("")+`</tbody></table></div></details>`;
+  return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Sous le nom : le secteur attribué au MAR (répartition du trimestre ; sur l'année, par trimestre s'il change), avec la couleur du secteur. Survol : nombre de journées et pourcentage. Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
 }
 const hrF1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
 function renderHeures(){
@@ -3246,7 +3255,7 @@ function renderHeures(){
   if(!done.length){out.innerHTML=`<p class="empty">Répartition de secteur non faite pour cette période : planning non calculé (Équipe et absences › Répartition).</p>`; return}
   const miss=qs.filter(q=>!done.includes(q)), td=x=>`<td class="num">${x||""}</td>`;
   let h=(miss.length?`<p class="note">Non comptés (répartition non faite) : ${miss.map(q=>"T"+(q+1)).join(", ")} ${y}.</p>`:"")+(noGardes(parse(wks[0]),wks.length)?GARDE_HINT:"");
-  if(view==="sect"){h+=hrSectHTML(rows)}
+  if(view==="sect"){h+=hrSectHTML(rows,done)}
   else if(view==="sem"){
     const fd=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit"});
     h+=`<table class="hrw"><thead><tr><th>MAR</th>${wks.map(mi=>`<th title="du lundi ${fmtLong.format(parse(mi))} au dimanche">S${isoWeek(parse(mi))}<br><small>${fd.format(parse(mi))}</small></th>`).join("")}<th>h / sem.</th><th>h de jour / sem.</th><th>Moy. 4 mois max.</th></tr></thead><tbody>`+
@@ -3272,7 +3281,8 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("print-h
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
   const SS=hrSecs();
-  const L=view==="sect"?[["MAR",...SS.map(x=>x.l),"Total"].join(";"),...rows.map(r=>[r.name,...SS.map(x=>r.sec[x.k]||0),SS.reduce((a,x)=>a+(r.sec[x.k]||0),0)].join(";"))]
+  const HR=hrRows(sel.value);
+  const L=view==="sect"?[["MAR","Secteur attribué",...SS.map(x=>x.l),"Total"].join(";"),...rows.map(r=>[r.name,hrAttr(r.name,HR.done).txt,...SS.map(x=>r.sec[x.k]||0),SS.reduce((a,x)=>a+(r.sec[x.k]||0),0)].join(";"))]
     :view==="sem"?[["MAR",...wks.map(mi=>"S"+isoWeek(parse(mi))+" ("+mi+")"),"h / semaine","h de jour / semaine","Moyenne 4 mois max."].join(";"),...rows.map(r=>[r.name,...wks.map(mi=>(r.wk[mi]||{h:0}).h),c(r.hs),c(r.hjs),c(r.maxAvg)].join(";"))]
     :[["MAR","Journées","Gardes","dont week-end / férié","Récupération","Repos de garde","Heures","Heures de jour (8 h-16 h)","Semaines (7 j)","h / semaine","h de jour / semaine","h / semaine équiv. temps plein","Moyenne 4 mois max.","Formation (comptée)","Congés","Temps partiel / non travaillé","Autres absences"].join(";"),
     ...rows.map(r=>[r.name,r.jours,r.gardes,r.gWe,r.recup,r.rg,r.h,r.jours*HR_DAY+r.form*HR_DAY+r.gardes*HR_GJOUR,c(r.sem),c(r.hs),c(r.hjs),r.hEtp?c(r.hEtp):"",c(r.maxAvg),r.form,r.conge,r.tp,r.autre].join(";"))];
