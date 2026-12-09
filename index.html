@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · figure : % et jours</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · détail réa = planning général</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1443,6 +1443,14 @@ function renderBalance(from){
     (()=>{const pr=libBalanceProposal(y); return pr?`<p class="note" style="margin:10px 0 0;color:var(--warn)">Consultations lib : ${esc(pr.text)} <button class="btn small" data-swap='${esc(JSON.stringify(pr.swap))}'>Appliquer</button></p>`:""})();
 }
 let lastWeeks=[];
+// planning général (service) par jour, pour la vue réa / endo
+function svDays(from,n){const SVD={}; try{ if(svc().team.length) svWeeks(from,n).forEach(w=>w.days.forEach(d=>{if(!d.noRep&&!d.holiday) SVD[d.di]=d})) }catch(e){} return SVD}
+// alertes de manque en réa / endoscopie déjà couvertes par le planning général : retirées
+function svCovered(W,SVD){ if(!W.days.some(D=>SVD[D.di])) return W;
+  W.alerts=W.alerts.filter(a=>{const m=a[1].match(/^(\S+) : (réa|endoscopie) à \d+ MAR/)||a[1].match(/^(\S+) : renfort .* nécessaire mais indisponible/); if(!m) return true;
+    const D=W.days.find(x=>DAYS[x.date.getDay()-1]===m[1]), sd=D&&SVD[D.di]; if(!sd) return true;
+    const okR=sd.assign.rea.length>=3, okE=W.reaOnly||sd.assign.endo.length>=3; return m[2]==="réa"?!okR:m[2]==="endoscopie"?!okE:!(okR&&okE)});
+  return W}
 function renderPlanning(){
   const from=mondayOf(parse(document.getElementById("viewFrom").value||state.start));
   const n=+document.getElementById("viewWeeks").value, only=document.getElementById("onlyAlerts").checked, view=planView;
@@ -1462,7 +1470,13 @@ function renderPlanning(){
   }
   lastWeeks=weeks;
   let html="", nAl=0, nCrit=0;
+  // planning général (service) des mêmes semaines : compléments de réa et d'endoscopie, effectifs réels, alertes déjà couvertes
+  const SVD=svDays(from,n);
+  const R5N=new Set([1,2,3,4,5].map(j=>svKey(nm(j))));
+  const comp=(di,k)=>{const d=SVD[di]; return d?(d.assign[k]||[]).filter(x=>!R5N.has(svKey(x))):null};
   for(const W of weeks){
+    const svOk=W.days.some(D=>SVD[D.di]);
+    svCovered(W,SVD);
     const real=W.alerts.filter(a=>a[0]!=="info").length;
     nAl+=real; nCrit+=W.alerts.filter(a=>a[0]==="crit").length;
     if(only&&!real) continue;
@@ -1473,12 +1487,17 @@ function renderPlanning(){
     W.days.forEach((D,i)=>html+=`<th scope="colgroup" colspan="2" class="d0">${DAYS[i]}<small>${fmt.format(D.date)}</small></th>`);
     html+=`</tr><tr>`+W.days.map(()=>`<th scope="col" class="d0">Matin</th><th scope="col">Ap-m</th>`).join("")+`</tr></thead><tbody>`;
     for(let j=1;j<=8;j++){
+      // planning général disponible : les lignes « Extérieur » / AFR sont remplacées par les MAR du service (sauf rôle saisi)
+      if(svOk&&j>=6&&!W.days.some(D=>D.cell[j].afr||(j===8&&D.cell[j].role))) continue;
       html+=`<tr><th scope="row">${esc(nm(j))}<small>${QUOT[j]}</small></th>`;
       W.days.forEach((D,d)=>html+=halfCells(D.cell[j],d,j,D.di));
       html+=`</tr>`;
     }
-    html+=`<tr class="count"><th scope="row">Effectif réa</th>`+W.days.map(D=>`<td colspan="2" class="d0 ${D.rea<2?"crit":D.rea<3?"low":""}">${D.rea}</td>`).join("")+`</tr>`;
-    html+=`<tr class="count"><th scope="row">Effectif endo</th>`+W.days.map(D=>`<td colspan="2" class="d0 ${D.endo<3?"crit":""}">${D.endo}</td>`).join("")+`</tr>`;
+    if(svOk) [["rea","Réa · planning général","Complète la réa (LC, viscéral en surnombre, MAR libres, volants)"],["endo","Endo · planning général","Complète l'endoscopie"]].forEach(([k,l,t])=>{ if(k==="endo"&&W.reaOnly) return;
+      html+=`<tr class="svrow"><th scope="row" title="${t}">${l}<small>MAR du service</small></th>`+W.days.map(D=>{const c=comp(D.di,k); return `<td colspan="2" class="d0" style="font-size:.8rem">${c==null?'<span class="note">—</span>':c.map(x=>`<span class="chip s-${k}" style="margin:1px" title="${esc((SVD[D.di].why||{})[x]||"")}">${esc(x)}</span>`).join(" ")}</td>`}).join("")+`</tr>`});
+    const effR=D=>SVD[D.di]?SVD[D.di].assign.rea.length:D.rea, effE=D=>SVD[D.di]?SVD[D.di].assign.endo.length:D.endo;
+    html+=`<tr class="count"><th scope="row">Effectif réa${svOk?"<small>planning général</small>":""}</th>`+W.days.map(D=>`<td colspan="2" class="d0 ${effR(D)<2?"crit":effR(D)<3?"low":""}">${effR(D)}</td>`).join("")+`</tr>`;
+    html+=`<tr class="count"><th scope="row">Effectif endo${svOk?"<small>planning général</small>":""}</th>`+W.days.map(D=>`<td colspan="2" class="d0 ${effE(D)<3?"crit":""}">${effE(D)}</td>`).join("")+`</tr>`;
     html+=`<tr class="count"><th scope="row">Consultations</th>`+W.days.map((D,i)=>`<td colspan="2" class="d0 ${D.cons<CONS_NEEDED[i]?"crit":""}">${D.cons} / ${CONS_NEEDED[i]}</td>`).join("")+`</tr>`;
     html+=`</tbody></table></div>`;
     }
@@ -1512,6 +1531,7 @@ function renderAnnual(){
   if(!sel.options.length){sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=Math.max(cy,parse(state.start).getFullYear())}
   const y=+sel.value, end=isoWeek1(y+1), weeks=[];
   for(let m=isoWeek1(y);m<end;m=addDays(m,7)) weeks.push(buildWeek(m));
+  {const SVD=svDays(isoWeek1(y),weeks.length); weeks.forEach(W=>svCovered(W,SVD))}   // alertes couvertes par le planning général retirées
   const MOT={"Congé":"C","Formation":"F","Maladie":"M","Récupération":"R","Garde":"G","Temps partiel":"T","Autre":"A"};
   // en-tête : mois, puis numéros de semaine
   let mo="", cur=-1, span=0;
