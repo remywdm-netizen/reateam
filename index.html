@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · JPG en viscéral</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · consult. lib endo mises à jour seules</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -736,7 +736,8 @@ function holidaysOf(y){ if(holiCache[y]) return holiCache[y];
   F(1,1); F(1,27); add(addDays(E,1)); F(5,1); add(addDays(E,39)); add(addDays(E,50)); add(addDays(E,60)); F(8,15); F(11,1); F(11,19); F(12,8); F(12,25);
   return holiCache[y]=set}
 function isHoliday(di){const h=(state&&state.holi)||{add:[],del:[]}; if((h.del||[]).includes(di)) return false; if((h.add||[]).includes(di)) return true; return holidaysOf(+di.slice(0,4)).has(di)}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){} if(typeof cloudChanged==="function") cloudChanged()}
+function save(){ if(typeof elibAuto==="function") elibAuto();
+  try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){} if(typeof cloudChanged==="function") cloudChanged()}
 const nm=j=>state.names[j]||("MAR "+j);
 
 /* ---------- Trame théorique ---------- */
@@ -1163,10 +1164,29 @@ function afrLib(cell,role,from,blocDate,di){ return null;
 // Quand une consultation lib du roulement ne peut pas être assurée, elle peut être confiée à un MAR de l'équipe du service
 // réparti en endoscopie ce trimestre-là (ni roulement, ni LC, ni BP), présent le jour de la consultation et le jour du bloc qui suit.
 // state.elib : {id,date,from,role,blocDate,mar}
+const elibEndoAt=(m,q)=>{const x=(m.q||[])[q]; return x==="endo"||(x==="reabloc"&&(m.qb||[])[q]==="endo")};
+const elibPresent=(m,dt)=>{const g=parse(dt).getDay()-1; return !svAbsent(m.name,dt)&&!(m.days&&!m.days[g])&&!isHoliday(dt)};
+// consultation lib confiée : toujours valable ? (MAR encore réparti en endoscopie et présent ; le MAR du roulement toujours empêché)
+function elibOk(e){const m=svc().team.find(x=>svKey(x.name)===svKey(e.mar)); if(!m||m.last||m.onlyRea||svIsRot(m)) return false;
+  const t=parse(e.date).getMonth()/3|0, tb=parse(e.blocDate).getMonth()/3|0;
+  return elibEndoAt(m,t)&&elibEndoAt(m,tb)&&elibPresent(m,e.date)&&elibPresent(m,e.blocDate)&&!!(indispoOn(e.from,e.date)||indispoOn(e.from,e.blocDate))}
+// à chaque changement d'attribution des MAR (répartition, jours travaillés) ou d'absences : consultations lib d'endoscopie
+// confiées aux MAR d'endoscopie du service remises à jour (semaines à venir) : retrait des attributions devenues invalides,
+// nouvelle attribution quand le roulement n'a pas de solution
+let elibSig=null, elibBusy=false;
+function elibAuto(){ if(elibBusy||!state.svc||!state.start) return;
+  const v=state.svc, sig=JSON.stringify([(v.team||[]).map(m=>[m.name,m.q,m.qb,m.days,!!m.last,!!m.onlyRea]),(v.ind||[]).length,(v.ind||[]).map(x=>x.who+x.from+x.to).join(),(state.indispos||[]).map(x=>x.who+x.from+x.to).join()]);
+  if(sig===elibSig) return; const first=elibSig===null; elibSig=sig; if(first) return;   // premier passage (chargement) : référence seulement
+  elibBusy=true; try{ elibRefresh() }catch(e){} finally{ elibBusy=false }}
+function elibRefresh(){ state.elib=state.elib||[]; const today=iso(new Date()), from=mondayOf(new Date()), n=52; let rm=0, add=0;
+  const nb=state.elib.length; state.elib=state.elib.filter(e=>e.date<today||elibOk(e)); rm=nb-state.elib.length;
+  for(let guard=0;guard<100;guard++){ let act=null;
+    for(let i=0;i<n&&!act;i++){const W=buildWeek(addDays(from,7*i)); act=W.alerts.map(a=>a[2]).find(x=>x&&x.elib&&!x.swap&&x.elib.date>=today)}
+    if(!act) break; state.elib.push({id:Date.now().toString(36)+"a"+guard,...act.elib}); add++}
+  return {rm,add}}
 function elibCand(di,blocDate,from){
   const v=svc(), t=parse(di).getMonth()/3|0, tb=parse(blocDate).getMonth()/3|0, wk=iso(mondayOf(parse(di)));
-  const endoAt=(m,q)=>{const x=(m.q||[])[q]; return x==="endo"||(x==="reabloc"&&(m.qb||[])[q]==="endo")};
-  const present=(m,dt)=>{const g=parse(dt).getDay()-1; return !svAbsent(m.name,dt)&&!(m.days&&!m.days[g])&&!isHoliday(dt)};
+  const endoAt=elibEndoAt, present=elibPresent;
   const busy=n=>state.elib.some(e=>e.mar===n&&(e.date===di||e.blocDate===blocDate||iso(mondayOf(parse(e.date)))===wk));
   return v.team.filter(m=>m.name&&!svIsRot(m)&&!m.onlyRea&&!m.last&&svKey(m.name)!==svKey(nm(from))&&endoAt(m,t)&&endoAt(m,tb)&&present(m,di)&&present(m,blocDate)&&!busy(m.name))
     .sort((a,b)=>state.elib.filter(e=>e.mar===a.name).length-state.elib.filter(e=>e.mar===b.name).length||a.name.localeCompare(b.name))[0]||null;
@@ -2024,6 +2044,9 @@ function regenerate(from,n){
     state.afr=state.afr.filter(x=>!st.afr.includes(x));
     state.swaps=state.swaps.filter(x=>!st.consult.includes(x));
   }
+  // consultations lib confiées à un MAR d'endoscopie du service : retirées si l'attribution des MAR a changé
+  // (MAR plus réparti en endoscopie, absent) ou si le MAR du roulement n'est plus empêché
+  {const nb2=(state.elib||[]).length; state.elib=(state.elib||[]).filter(elibOk); removed+=nb2-state.elib.length}
   for(let guard=0;guard<200;guard++){
     let act=null;
     for(let i=0;i<n&&!act;i++){const W=buildWeek(addDays(from,7*i)); act=W.alerts.map(a=>a[2]).find(x=>x&&x.swap&&!x.swap.twoLib)}
@@ -2031,6 +2054,13 @@ function regenerate(from,n){
     if(act.reaSwap) state.reaSwaps.push({id:Date.now().toString(36)+guard,...act.reaSwap});
     else state.swaps.push({id:Date.now().toString(36)+guard,...act.swap});
     added++;
+  }
+  // consultation lib sans solution dans le roulement : confiée au MAR d'endoscopie du service proposé (selon l'attribution actuelle)
+  for(let guard=0;guard<200;guard++){
+    let act=null;
+    for(let i=0;i<n&&!act;i++){const W=buildWeek(addDays(from,7*i)); act=W.alerts.map(a=>a[2]).find(x=>x&&x.elib&&!x.swap)}
+    if(!act) break;
+    state.elib.push({id:Date.now().toString(36)+"e"+guard,...act.elib}); added++;
   }
   // puis équilibre des consultations lib sur l'année affichée
   for(let guard=0;guard<30;guard++){const pr=libBalanceProposal(isoYear(from)); if(!pr) break; state.swaps.push({...pr.swap,id:Date.now().toString(36)+"l"+guard}); added++}
