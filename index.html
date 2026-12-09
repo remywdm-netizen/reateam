@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · blocs programmés (CPA → bloc)</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · CPA mixte dans le secteur habituel</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -401,7 +401,7 @@ header{position:relative}
 <section id="tab-lib" hidden>
   <div class="panel">
     <h2>Blocs programmés (CPA → bloc)</h2>
-    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (consultation du secteur, le matin ; bloc l'après-midi ce jour-là) puis le bloc, dans le même secteur (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
+    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens) puis le bloc. Le jour de la CPA, il reste dans son secteur habituel, qui garde un MAR de plus le matin pour la sécurité du bloc ; le jour du bloc, il est placé dans le secteur du bloc (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
     <div class="row">
       <label>Chirurgien<input type="text" id="boChir" placeholder="ex. Lazard"></label>
       <label>CPA<input type="date" id="boCpa"></label>
@@ -2792,14 +2792,23 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       if(v.useRea||v.useEndo) for(const j of [1,2,3,4,5,8]) if(D.cell[j].ind&&!absentSet.has(svKey(nm(j)))){day.absent.push({name:nm(j),motif:D.cell[j].ind.motif}); absentSet.add(svKey(nm(j)))}
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
       // blocs programmés : le MAR de la CPA fait la CPA (consultation du secteur) puis le bloc (BO) du chirurgien, dans ce secteur
-      const boCons=[];
-      for(const e of (state.bo||[]).filter(e=>e.bloc===di||e.cpa===di)){ const k=e.sect||boSectOf(e.chir), isB=e.bloc===di, what=isB?`BO ${e.chir}`:`CPA ${e.chir} (BO du ${fmtDay.format(parse(e.bloc))})`;
+      // blocs programmés : le jour du bloc, le MAR est placé dans le secteur du bloc (ORL ; Bréaud : viscéral) ;
+      // le jour de la CPA (mercredi matin, consultation mixte de plusieurs chirurgiens), il reste dans son secteur habituel et
+      // y fait la CPA le matin : son secteur garde de quoi assurer la sécurité du bloc (un MAR de plus est prévu le matin)
+      const boCons=[], cpaK={}, tQ=Math.floor(D.date.getMonth()/3);
+      for(const e of (state.bo||[]).filter(e=>e.bloc===di)){ const k=e.sect||boSectOf(e.chir), what=`BO ${e.chir} (CPA du ${fmtDay.format(parse(e.cpa))})`;
         if(!day.assign[k]) continue;
         const mm=pool.find(x=>svKey(x.name)===svKey(e.mar)), placed=Object.keys(day.assign).find(q=>day.assign[q].some(n=>svKey(n)===svKey(e.mar)));
-        if(mm){pool=pool.filter(x=>x!==mm); day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++; day.why[mm.name]=what+(isB?` (CPA du ${fmtDay.format(parse(e.cpa))})`:"")}
-        else if(placed&&(placed===k||!isB)) day.why[e.mar]=(day.why[e.mar]?day.why[e.mar]+" ; ":"")+what;   // déjà placé (autre CPA ou bloc le même jour) : la CPA s'ajoute
-        else{day.alerts.push(`${what} : ${e.mar} ${absentSet.has(svKey(e.mar))?"absent":placed?`déjà placé en ${svSectLabel(placed).toLowerCase()}`:team.some(x=>svKey(x.name)===svKey(e.mar))?"non disponible":"absent de l'équipe"} : ${isB?"bloc à reporter ou à confier à un autre MAR":"CPA à confier à un autre MAR, qui fera aussi le bloc"}`); continue}
-        if(!isB) boCons.push([SV_CONS.find(c=>c.sect===k),e.mar])}
+        if(mm){pool=pool.filter(x=>x!==mm); day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++; day.why[mm.name]=what}
+        else if(placed===k) day.why[e.mar]=(day.why[e.mar]?day.why[e.mar]+" ; ":"")+what;
+        else day.alerts.push(`BO ${e.chir} : ${e.mar} ${absentSet.has(svKey(e.mar))?"absent":placed?`déjà placé en ${svSectLabel(placed).toLowerCase()}`:team.some(x=>svKey(x.name)===svKey(e.mar))?"non disponible":"absent de l'équipe"} : bloc à reporter ou à confier à un autre MAR`)}
+      const cpaMar={};   // MAR → chirurgiens de la CPA mixte du jour
+      for(const e of (state.bo||[]).filter(e=>e.cpa===di)) (cpaMar[e.mar]=cpaMar[e.mar]||[]).push(e);
+      for(const [mn,L] of Object.entries(cpaMar)){ const m=team.find(x=>svKey(x.name)===svKey(mn)), what=`CPA ${L.map(e=>e.chir).join(", ")} (bloc${L.length>1?"s":""} du ${L.map(e=>fmtDay.format(parse(e.bloc))).join(", ")})`;
+        if(!m||absentSet.has(svKey(mn))){day.alerts.push(`${what} : ${mn} ${m?"absent":"absent de l'équipe"} : CPA à confier à un autre MAR, qui fera aussi le bloc`); continue}
+        const q=(m.q||[])[tQ]||"", k0=q==="reabloc"?((m.qb||[])[tQ]||""):q;
+        if(k0&&k0!=="vol"&&day.assign[k0]) cpaK[k0]=(cpaK[k0]||0)+1;   // secteur habituel : un MAR de plus le matin
+        boCons.push([m.name,L,what])}
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
       // 1er passage : un MAR à temps partiel au-delà de sa quotité n'est pas pris (il peut l'être au 2e passage, après les autres)
       // réa : un MAR du viscéral n'est pris que si le viscéral est en surnombre ce jour-là (sinon volant)
@@ -2857,7 +2866,7 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       const isM=c=>svMorning(((v.chours||{})[c.k]||[])[d]);
       // le matin et l'après-midi, le bloc garde 1 MAR pour 2 salles : effectif = besoin + max(consultations du matin, de l'après-midi)
       // effectif = max(bloc du matin + consultations du matin, bloc de l'après-midi + consultations de l'après-midi)
-      const target=k=>{const cs=SV_CONS_BIP.has(k)?[]:SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),Math.max(svNeedPM(k,d),k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0))};   // endoscopie : le bloc lib tient la salle maintenue (jusqu'à 16 h)
+      const target=k=>{const cs=SV_CONS_BIP.has(k)?[]:SV_CONS.filter(c=>c.sect===k); return Math.max(svNeed(k,d)+(cpaK[k]||0)+cs.filter(isM).reduce((a,c)=>a+consNeed(c),0),Math.max(svNeedPM(k,d),k==="endo"?(day.blocLib||[]).filter(n=>day.assign.endo.includes(n)).length:0)+cs.filter(c=>!isM(c)).reduce((a,c)=>a+consNeed(c),0))};   // endoscopie : le bloc lib tient la salle maintenue (jusqu'à 16 h)
       // 2) réa / endoscopie d'abord (compléter le planning réa / endo), puis les secteurs qui ont le moins de MAR possibles
       const order=SV_SECT.map(x=>x.k).sort((a,b)=>(["rea","endo"].includes(b)-["rea","endo"].includes(a))||pool.filter(mm=>svEligible(mm,a)).length-pool.filter(mm=>svEligible(mm,b)).length);
       // affectation : à chaque étape, le secteur le plus tendu (réa / endo d'abord) reçoit le MAR le moins polyvalent,
@@ -2907,8 +2916,12 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
           if(alt&&libToGive(alt,E)<tgc){day.cons.c_endo[i]=alt; inCons.delete(cur); inCons.add(alt);
             if(isL){day.libImp=day.libImp.map(x=>x===cur?alt:x); if(day.libC) day.libC=day.libC.map(x=>x===cur?alt:x); libWeek.add(alt); const k2=iso(tgt); blocSwap[k2]=[cur,alt]; if(libBloc[k2]) libBloc[k2]=libBloc[k2].map(x=>x===cur?alt:x)}}})}
       const isEndoMAR=mm=>!mm.noEndo&&(svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo"));
-      // CPA des blocs programmés : le MAR assure la consultation du secteur ce jour-là, le matin (CPA du mercredi matin), puis le bloc l'après-midi
-      boCons.forEach(([c,n])=>{ if(!c) return; const nm0=team.find(x=>svKey(x.name)===svKey(n)); const nn=nm0?nm0.name:n; if(!day.cons[c.k].includes(nn)){day.cons[c.k].push(nn); inConsM.add(nn); if(cnt[nn]) cnt[nn].__cons=cc(nn)+1}});
+      // CPA des blocs programmés (mercredi matin) : le MAR quitte son secteur le matin ; contrôle de la sécurité du bloc
+      boCons.forEach(([nn,L,what])=>{ const k=Object.keys(day.assign).find(q=>day.assign[q].includes(nn)), c=SV_CONS.find(x=>x.sect===(L[0].sect||boSectOf(L[0].chir)));
+        if(!k){day.alerts.push(`${what} : ${nn} non placé ce jour-là`); return}
+        if(c&&!day.cons[c.k].includes(nn)) day.cons[c.k].push(nn); inConsM.add(nn); if(cnt[nn]) cnt[nn].__cons=cc(nn)+1;
+        day.why[nn]=(day.why[nn]?day.why[nn]+" ; ":"")+what+" le matin";
+        if(!SV_CONS_BIP.has(k)&&day.assign[k].filter(n=>!inConsM.has(n)).length<svNeed(k,d)) day.alerts.push(`${what} : ${nn} en CPA le matin, sécurité au bloc en ${svSectLabel(k).toLowerCase()} non assurée`)});
       for(const c of SV_CONS){ const endoC=c.k==="c_endo"; if(day.imported[c.k]&&!endoC) continue;
         const need=endoC&&day.imported[c.k]?((v.cons.c_endo||[])[d]||0):consNeed(c);   // (total attendu : reprises + manquantes)
         while(day.cons[c.k].length<need){
@@ -3045,7 +3058,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=6;
+const SV_ALG=7;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
