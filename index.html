@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · secteur attribué sur la figure</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · blocs programmés (CPA → bloc)</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -399,6 +399,21 @@ header{position:relative}
   <div class="scroll"><div id="triOut"></div></div>
 </section>
 <section id="tab-lib" hidden>
+  <div class="panel">
+    <h2>Blocs programmés (CPA → bloc)</h2>
+    <p class="note">Pour chaque bloc d'un chirurgien : le MAR fait la CPA (consultation du secteur, le matin ; bloc l'après-midi ce jour-là) puis le bloc, dans le même secteur (ORL ; Bréaud : viscéral). Le planning du service le place automatiquement ces deux jours-là. Si le MAR est absent ou férié, la ligne est signalée : changer la date du bloc (report) ou le MAR (la CPA et le bloc suivent). Les cases se modifient directement.</p>
+    <div class="row">
+      <label>Chirurgien<input type="text" id="boChir" placeholder="ex. Lazard"></label>
+      <label>CPA<input type="date" id="boCpa"></label>
+      <label>Bloc<input type="date" id="boBloc"></label>
+      <label>MAR<select id="boMar"></select></label>
+      <label>Secteur<select id="boSect"></select></label>
+      <label style="flex:1;min-width:160px">Commentaire<input type="text" id="boNote" placeholder="facultatif"></label>
+      <button class="btn" id="boAdd">Ajouter</button>
+    </div>
+    <p class="note" id="boMsg" role="status"></p>
+    <div class="scroll"><div id="boOut"></div></div>
+  </div>
   <div class="panel">
     <h2>Ajouter des patients libéraux</h2>
     <p class="note">Le MAR de la consultation libérale opère ensuite ses patients au bloc (le matin). Aucune identité patient : seulement des dates et des nombres. Consultations proposées : créneaux à venir (hors jours passés, fériés et créneaux fermés), avec le MAR prévu par le planning du service.</p>
@@ -675,6 +690,18 @@ document.getElementById("logoutBtn").onclick=()=>{try{localStorage.removeItem(AC
 const STORE="planning-mar-v2";
 const DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
 const QUOT={1:"100 %",2:"90 %",3:"90 %",4:"80 %",5:"80 %",6:"Réa fixe",7:"Renfort",8:"Appoint endo"};
+// Blocs programmés (chirurgiens) : CPA par un MAR, puis bloc opératoire (BO) avec le même MAR ; secteur ORL, sauf Bréaud (viscéral)
+const BO_INIT=[["Bréaud","2026-12-21","2027-01-04","NO"],["Berguiga","2027-01-06","2027-01-14","SA"],["Canivet","2027-01-13","2027-01-19","NP"],["Lazard","2027-01-13","2027-01-21","NO"],
+  ["Bréaud","2027-01-20","2027-02-01","SA"],["Vallicioni","2027-01-20","2027-02-04","NO","date à confirmer"],["Bréaud","2027-02-10","2027-02-15","CA"],["Canivet","2027-02-10","2027-02-16","SA"],
+  ["Berguiga","2027-02-10","2027-02-18","NO"],["Lazard","2027-02-17","2027-02-22","CA"],["Bréaud","2027-02-16","2027-03-01","SA"],["Bréaud","2027-03-10","2027-03-15","CA"],
+  ["Berguiga","2027-03-10","2027-03-17","NP"],["Lazard","2027-03-10","2027-03-18","CA"],["Vallicioni","2027-03-10","2027-03-25","LUL"],["Canivet","2027-03-24","2027-03-30","NO"],
+  ["Bréaud","2027-04-07","2027-04-12","SA"],["Berguiga","2027-04-07","2027-04-14","SA"],["Lazard","2027-04-07","2027-04-15","NP"],["Vallicioni","2027-04-07","2027-04-22","NO"],
+  ["Bréaud","2027-04-21","2027-04-26","CA"],["Canivet","2027-04-21","2027-04-27","LUL"],["Lazard","2027-04-28","2027-05-03","CA"],["Bréaud","2027-05-05","2027-05-10","NO"],
+  ["Vallicioni","2027-05-05","2027-05-13","NP"],["Berguiga","2027-05-12","2027-05-19","SA"],["Bréaud","2027-05-12","2027-05-24","LUL"],["Canivet","2027-05-12","2027-05-25","LUL"],
+  ["Berguiga","2027-05-26","2027-06-02","NP"],["Bréaud","2027-05-26","2027-06-07","CA","attention : le 07/06 est-il la journée mobile ?"],["Vallicioni","2027-05-26","2027-06-10","LUL"],
+  ["Canivet","2027-06-09","2027-06-15","NO"],["Lazard","2027-06-09","2027-06-18","NP"],["Bréaud","2027-06-09","2027-06-21","NO"]];
+const boSectOf=chir=>/br[ée]aud/i.test(chir||"")?"visc":"orl";
+function boInit(){state.bo=state.bo||[]; if(!state.boInit){state.boInit=1; BO_INIT.forEach((x,i)=>state.bo.push({id:"bo"+i,chir:x[0],cpa:x[1],bloc:x[2],mar:x[3],sect:boSectOf(x[0]),note:x[4]||""}))}}
 const DEFAULT_NAMES={1:"CS",2:"RW",3:"SG",4:"MS",5:"JC",6:"Extérieur réa",7:"Extérieur renfort",8:"AFR"};
 const LABEL={REA:"Réa",ENDO:"Endo",CONS:"Endo + consult.",CONSX:"Endo + consultation lib",BLOC:"Endo + bloc ap-m",REA_CONS:"Réa + consultation lib",OFF:"Off temps partiel",RENFORT:"Endo (renfort)",REA_R:"Réa (renfort)",INDISPO:"Indisponible"};
 const CONS_NEEDED=[2,1,1,2,0];
@@ -695,7 +722,7 @@ function load(){
   if(!state||!state.start){state={start:DEFAULT_START,names:{...DEFAULT_NAMES},indispos:[]}}
   // Mise en place du planning au 4 janvier 2027 : appliquée une fois aux navigateurs qui avaient une autre date
   if(!state.startInit){state.start=DEFAULT_START; state.startInit=DEFAULT_START}
-  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.elib=state.elib||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
+  state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.elib=state.elib||[]; boInit(); state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); if(!state.afrOff){state.afrOff=1; state.afr=[]}
 }
 const rotJ=n=>[1,2,3,4,5,6,7,8].find(j=>nm(j).toUpperCase()===String(n||"").trim().toUpperCase());
 function migrateInd(){const v=state.svc; if(!v||!v.ind) return; v.ind=v.ind.filter(x=>{const j=rotJ(x.who); if(!j) return true;
@@ -2572,7 +2599,7 @@ document.getElementById("impFile").onchange=e=>{const f=e.target.files[0]; if(!f
   r.readAsText(f); e.target.value="";};
 document.getElementById("resetBtn").onclick=()=>{ if(!confirm((cloudUrl()?"Attention : le stockage en ligne est actif, la réinitialisation sera partagée avec tous les postes.\n\n":"")+"Supprimer toutes les indisponibilités, tous les remplacements et tous les échanges de réa, et remettre les paramètres par défaut ?")) return;
   try{localStorage.removeItem(STORE)}catch(e){} state=null; load(); load2();};
-function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.elib=state.elib||[]; state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
+function load2(){ if(typeof fillOffSelect==="function") setTimeout(fillOffSelect);state.names={...DEFAULT_NAMES,...state.names}; state.indispos=state.indispos||[]; state.swaps=state.swaps||[]; state.reaSwaps=state.reaSwaps||[]; state.afr=state.afr||[]; state.elib=state.elib||[]; boInit(); state.desirs=state.desirs||[]; state.fixed=state.fixed||{}; state.fixedR2=state.fixedR2||{}; if(!state.prorata) state.prorata={4:true}; if(!state.r1Max) state.r1Max={4:8}; delete state.jcRea; state.trame=state.trame||{}; state.gardes=state.gardes||{}; state.lib=state.lib||[]; state.holi=state.holi||{add:[],del:[]}; migrateInd(); save(); document.getElementById("viewFrom").value=state.start; renderParams(); fillSelects(); renderIndispo(); renderPlanning(); if(typeof curTab!=="undefined") showTab(curTab);}
 
 /* ---------- Onglets ---------- */
 // Les onglets « par MAR » et « par poste » partagent la même section (période, alertes, export)
@@ -2650,6 +2677,8 @@ function svc(){
   if(!v.endoJPG&&v.team.some(m=>svKey(m.name)==="JPG")){v.endoJPG=1; v.team.forEach(m=>{const n=svKey(m.name);
     if(["NO","NP","NS"].includes(n)){m.noEndo=true; m.sectors=(m.sectors||[]).filter(k=>k!=="endo"); if(m.q) m.q=m.q.map(x=>x==="endo"?"":x); if(m.des) m.des=m.des.map(d=>d.map(x=>x==="endo"?"":x))}
     if(n==="JPG"&&!(m.sectors||[]).includes("endo")) m.sectors=[...(m.sectors||[]),"endo"]})}
+  // plus de MAR « fixe » dans la répartition (l'optimisation est supprimée) : JPG se règle comme les autres (une fois)
+  if(!v.noFixed){v.noFixed=1; v.team.forEach(m=>{delete m.fixedT; delete m.fixed})}
   // GR ne va jamais en réa (une fois)
   v.team.forEach(m=>{if(svKey(m.name)==="GR") m.noRea=true});
   // NO, NP, NS peuvent aller partout (endoscopie comprise) : levée de l'exclusion (une fois)
@@ -2762,6 +2791,15 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
       // les MAR du planning réa / endo absents comptent aussi dans les absents
       if(v.useRea||v.useEndo) for(const j of [1,2,3,4,5,8]) if(D.cell[j].ind&&!absentSet.has(svKey(nm(j)))){day.absent.push({name:nm(j),motif:D.cell[j].ind.motif}); absentSet.add(svKey(nm(j)))}
       let pool=team.filter(mm=>!absentSet.has(svKey(mm.name))&&!used.has(svKey(mm.name)));
+      // blocs programmés : le MAR de la CPA fait la CPA (consultation du secteur) puis le bloc (BO) du chirurgien, dans ce secteur
+      const boCons=[];
+      for(const e of (state.bo||[]).filter(e=>e.bloc===di||e.cpa===di)){ const k=e.sect||boSectOf(e.chir), isB=e.bloc===di, what=isB?`BO ${e.chir}`:`CPA ${e.chir} (BO du ${fmtDay.format(parse(e.bloc))})`;
+        if(!day.assign[k]) continue;
+        const mm=pool.find(x=>svKey(x.name)===svKey(e.mar)), placed=Object.keys(day.assign).find(q=>day.assign[q].some(n=>svKey(n)===svKey(e.mar)));
+        if(mm){pool=pool.filter(x=>x!==mm); day.assign[k].push(mm.name); cnt[mm.name][k]=(cnt[mm.name][k]||0)+1; tot[mm.name]++; day.why[mm.name]=what+(isB?` (CPA du ${fmtDay.format(parse(e.cpa))})`:"")}
+        else if(placed&&(placed===k||!isB)) day.why[e.mar]=(day.why[e.mar]?day.why[e.mar]+" ; ":"")+what;   // déjà placé (autre CPA ou bloc le même jour) : la CPA s'ajoute
+        else{day.alerts.push(`${what} : ${e.mar} ${absentSet.has(svKey(e.mar))?"absent":placed?`déjà placé en ${svSectLabel(placed).toLowerCase()}`:team.some(x=>svKey(x.name)===svKey(e.mar))?"non disponible":"absent de l'équipe"} : ${isB?"bloc à reporter ou à confier à un autre MAR":"CPA à confier à un autre MAR, qui fera aussi le bloc"}`); continue}
+        if(!isB) boCons.push([SV_CONS.find(c=>c.sect===k),e.mar])}
       // un MAR « en dernier » n'est pris que si aucun autre MAR possible n'est disponible
       // 1er passage : un MAR à temps partiel au-delà de sa quotité n'est pas pris (il peut l'être au 2e passage, après les autres)
       // réa : un MAR du viscéral n'est pris que si le viscéral est en surnombre ce jour-là (sinon volant)
@@ -2869,6 +2907,8 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
           if(alt&&libToGive(alt,E)<tgc){day.cons.c_endo[i]=alt; inCons.delete(cur); inCons.add(alt);
             if(isL){day.libImp=day.libImp.map(x=>x===cur?alt:x); if(day.libC) day.libC=day.libC.map(x=>x===cur?alt:x); libWeek.add(alt); const k2=iso(tgt); blocSwap[k2]=[cur,alt]; if(libBloc[k2]) libBloc[k2]=libBloc[k2].map(x=>x===cur?alt:x)}}})}
       const isEndoMAR=mm=>!mm.noEndo&&(svQuarter(mm)==="endo"||(mm.sectors||[]).includes("endo")||(svQuarter(mm)==="reabloc"&&svBloc(mm)==="endo"));
+      // CPA des blocs programmés : le MAR assure la consultation du secteur ce jour-là, le matin (CPA du mercredi matin), puis le bloc l'après-midi
+      boCons.forEach(([c,n])=>{ if(!c) return; const nm0=team.find(x=>svKey(x.name)===svKey(n)); const nn=nm0?nm0.name:n; if(!day.cons[c.k].includes(nn)){day.cons[c.k].push(nn); inConsM.add(nn); if(cnt[nn]) cnt[nn].__cons=cc(nn)+1}});
       for(const c of SV_CONS){ const endoC=c.k==="c_endo"; if(day.imported[c.k]&&!endoC) continue;
         const need=endoC&&day.imported[c.k]?((v.cons.c_endo||[])[d]||0):consNeed(c);   // (total attendu : reprises + manquantes)
         while(day.cons[c.k].length<need){
@@ -3005,12 +3045,13 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=5;
+const SV_ALG=6;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
   return JSON.stringify([W.days.map(D=>[1,2,3,4,5,6,7,8].map(j=>{const c=D.cell[j]; return (c.plan||"")+"/"+(c.replacedBy||"")+"/"+(c.afr||"")+"/"+(c.elib||"")}).join(",")),
-    (state.elib||[]).filter(e=>(e.date>=iso(monday)&&e.date<=end)||(e.blocDate>=iso(monday)&&e.blocDate<=end)).map(e=>e.id+e.mar)])}
+    (state.elib||[]).filter(e=>(e.date>=iso(monday)&&e.date<=end)||(e.blocDate>=iso(monday)&&e.blocDate<=end)).map(e=>e.id+e.mar),
+    (state.bo||[]).filter(e=>(e.cpa>=iso(monday)&&e.cpa<=end)||(e.bloc>=iso(monday)&&e.bloc<=end)).map(e=>[e.chir,e.cpa,e.bloc,e.mar,e.sect].join("/"))])}
 function svGenerate(from,n){
   state.svGen=state.svGen||{weeks:{}}; const at=new Date().toISOString();
   const today=iso(new Date());
@@ -3300,7 +3341,35 @@ function libFillForm(){const v=svc(), ss=document.getElementById("lbSect"), sk=s
 function libFillBloc(){const cs=document.getElementById("lbCons").value, bs=document.getElementById("lbBloc"), bv=bs.value; if(!cs){bs.innerHTML=""; return}
   const c=cs.split("|")[0], o=[]; for(let i=1;i<=70;i++){const dt=addDays(parse(c),i), g=dt.getDay()-1, di=iso(dt); if(g<0||g>4||isHoliday(di)) continue; o.push(`<option value="${di}">${dLab(di)}</option>`)}
   bs.innerHTML=o.join(""); if(bv) bs.value=bv}
-function renderLib(){libDayCache={}; libFillForm(); const v=svc(), out=document.getElementById("lbOut"), today=iso(new Date());
+// liste des blocs programmés : statut (MAR absent, férié, week-end, MAR inconnu, CPA après le bloc)
+function boStatus(e){const v=svc(), m=v.team.find(x=>svKey(x.name)===svKey(e.mar)), P=[];
+  if(!m) P.push(`${e.mar} n'est pas dans l'équipe`);
+  [["CPA",e.cpa],["bloc",e.bloc]].forEach(([l,dt])=>{ if(!dt) return; const g=parse(dt).getDay();
+    if(g===0||g===6) P.push(`${l} un week-end`); else if(isHoliday(dt)) P.push(`${l} un jour férié`);
+    else if(m){const a=svAbsent(m.name,dt)||(m.days&&!m.days[g-1]?"Non travaillé":null); if(a) P.push(`${e.mar} absent le jour ${l==="CPA"?"de la CPA":"du bloc"} (${a})`)}});
+  if(e.cpa&&e.bloc&&e.cpa>e.bloc) P.push("CPA après le bloc");
+  return P}
+function renderBo(){const v=svc(), el=document.getElementById("boOut"); if(!el) return;
+  const names=v.team.map(m=>m.name).filter(Boolean).sort((a,b)=>a.localeCompare(b)), opt=(sel,list,cur)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===cur?" selected":""}>${esc(l)}</option>`).join("");
+  const ms=document.getElementById("boMar"), ss=document.getElementById("boSect"); ms.innerHTML=opt(0,names.map(n=>[n,n])); ss.innerHTML=opt(0,SV_SECT.map(x=>[x.k,x.l]),"orl");
+  const L=(state.bo||[]).slice().sort((a,b)=>(a.bloc||"").localeCompare(b.bloc||""));
+  if(!L.length){el.innerHTML=`<p class="empty">Aucun bloc programmé.</p>`; return}
+  let nPb=0;
+  el.innerHTML=`<table class="list"><thead><tr><th>Chirurgien</th><th>CPA</th><th>Bloc</th><th>MAR</th><th>Secteur</th><th>Commentaire</th><th>À vérifier</th><th></th></tr></thead><tbody>`+L.map(e=>{const P=boStatus(e); if(P.length) nPb++;
+    return `<tr data-bo="${e.id}"${P.length?' style="background:#fff3f0"':""}><td><input data-bf="chir" value="${esc(e.chir)}" style="width:9em"></td><td><input type="date" data-bf="cpa" value="${e.cpa}"></td><td><input type="date" data-bf="bloc" value="${e.bloc}"></td>`+
+      `<td><select data-bf="mar">${opt(0,[...new Set([e.mar,...names])].map(n=>[n,n]),e.mar)}</select></td><td><select data-bf="sect">${opt(0,SV_SECT.map(x=>[x.k,x.l]),e.sect)}</select></td>`+
+      `<td><input data-bf="note" value="${esc(e.note||"")}" style="width:14em"></td><td style="color:var(--crit);font-weight:600">${P.map(esc).join("<br>")}</td><td><button class="btn small ghost" data-bodel="${e.id}">Supprimer</button></td></tr>`}).join("")+`</tbody></table>`+
+    `<p class="note">${L.length} bloc(s) ; ${nPb?`<strong style="color:var(--crit)">${nPb} à vérifier</strong>`:"aucun problème"}.</p>`}
+document.getElementById("boOut").addEventListener("change",e=>{const t=e.target, tr=t.closest("[data-bo]"); if(!tr||!t.dataset.bf) return; const x=(state.bo||[]).find(b=>b.id===tr.dataset.bo); if(!x) return;
+  x[t.dataset.bf]=t.value.trim(); if(t.dataset.bf==="chir"&&!x.sectSet) x.sect=boSectOf(x.chir); if(t.dataset.bf==="sect") x.sectSet=1; save(); renderBo()});
+document.getElementById("boOut").addEventListener("click",e=>{const b=e.target.closest("[data-bodel]"); if(!b) return; const x=state.bo.find(y=>y.id===b.dataset.bodel);
+  if(!x||!confirm(`Supprimer le bloc ${x.chir} du ${fmtDay.format(parse(x.bloc))} ?`)) return; state.bo=state.bo.filter(y=>y!==x); save(); renderBo()});
+document.getElementById("boChir").addEventListener("input",e=>{document.getElementById("boSect").value=boSectOf(e.target.value)});
+document.getElementById("boAdd").onclick=()=>{const g=id=>document.getElementById(id).value.trim(), msg=document.getElementById("boMsg");
+  const x={id:"bo"+Date.now().toString(36),chir:g("boChir"),cpa:g("boCpa"),bloc:g("boBloc"),mar:g("boMar"),sect:g("boSect"),note:g("boNote"),sectSet:1};
+  if(!x.chir||!x.cpa||!x.bloc||!x.mar){msg.textContent="Renseignez le chirurgien, les dates de CPA et de bloc et le MAR."; return}
+  state.bo=state.bo||[]; state.bo.push(x); save(); msg.textContent=`Bloc ${x.chir} du ${fmtDay.format(parse(x.bloc))} ajouté (CPA du ${fmtDay.format(parse(x.cpa))}, ${x.mar}).`; ["boChir","boNote"].forEach(i=>document.getElementById(i).value=""); renderBo()};
+function renderLib(){libDayCache={}; renderBo(); libFillForm(); const v=svc(), out=document.getElementById("lbOut"), today=iso(new Date());
   let only=false; try{only=localStorage.getItem("planning-mar-libonly")==="1"}catch(e){} document.getElementById("lbOnly").checked=only;
   const groups=libGroups(), past=groups.filter(g=>g.consult<today), shown=groups.filter(g=>LIB_SHOWPAST.v||g.consult>=today);
   const C={pat:0,ok:0,give:0,warn:0,na:0};
