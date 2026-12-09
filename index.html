@@ -242,7 +242,10 @@ header{position:relative}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
   .hrs{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
-  .hrs-wrap{display:flex;gap:16px;align-items:flex-start} .hrs-main{flex:1;min-width:0}
+  .hrs-wrap{display:flex;gap:16px;align-items:flex-start}
+  .pdfx{position:fixed;left:-20000px;top:0;width:1400px;background:#fff;padding:10px 14px;color:#16323a;font-family:inherit}
+  .pdfx h2{margin:0 0 6px;font-size:22px} .pdfx .hrs{gap:4px} .pdfx .hrs-row{grid-template-columns:200px 1fr} .pdfx .hrs-bar{height:20px}
+  .pdfx .hrs-name{font-size:13px} .pdfx .hrs-name small,.pdfx .hrs-attr{display:inline;margin-left:8px} .pdfx .hrs-memo{position:static;flex:0 0 280px;width:280px;max-width:280px} .hrs-main{flex:1;min-width:0}
   .hrs-memo{flex:0 0 250px;width:250px;max-width:250px;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#f7faf9;position:sticky;top:8px}
   .hrs-memo h4{margin:0 0 6px;font-size:.9rem} .hrs-memo table{width:100%;min-width:0!important;font-size:.8rem;border-collapse:collapse}
   .hrs-memo th,.hrs-memo td{padding:2px 4px;border-bottom:1px solid var(--line);text-align:left} .hrs-memo .num{text-align:right}
@@ -298,7 +301,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · conseil volants</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · PDF secteurs généré (1 page)</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -468,7 +471,7 @@ header{position:relative}
       récupération / repos de sécurité = repos (<strong>0 h</strong>, la semaine reste comptée) ; temps partiel et jours non travaillés = repos prévu (<strong>0 h</strong>, semaine comptée en entier : heures réelles ; colonne « équiv. temps plein » pour comparer) ; congés, maladie et autres absences = périodes <strong>neutres</strong> (hors décompte).
       <strong>Plafond</strong> : 48 h par semaine <strong>en moyenne sur 4 mois</strong> (17 semaines glissantes, semaines neutres exclues) ; une semaine peut dépasser 48 h si la moyenne reste en dessous.
       Semaines civiles du lundi au dimanche ; « h / sem. » = heures ÷ semaines comptées (une semaine compte (5 − jours ouvrés neutres) ÷ 5 ; équivalent temps plein : jours de temps partiel retirés aussi). Seuls les trimestres dont la répartition est faite sont comptés ; les gardes viennent de la grille importée.</p>
-    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option><option value="sect">Temps par secteur (figure)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button><button class="btn ghost" id="hrPdf" style="margin-top:18px" title="Figure du temps par secteur sur une page A4 paysage : choisir « Enregistrer au format PDF » dans la fenêtre d'impression">Figure par secteur en PDF</button></div>
+    <div class="row"><label>Période<select id="hrPer"></select></label><label>Affichage<select id="hrView"><option value="syn">Synthèse par MAR</option><option value="sem">Par semaine (lundi → dimanche)</option><option value="sect">Temps par secteur (figure)</option></select></label><button class="btn ghost" id="hrCsv" style="margin-top:18px">Exporter (CSV)</button><button class="btn ghost" id="hrPdf" style="margin-top:18px" title="Télécharge la figure du temps par secteur en PDF, sur une page A4 paysage">Figure par secteur en PDF</button></div>
     <h2 class="print-title" id="hrTitle" style="display:none"></h2>
     <div class="scroll"><div id="hrOut"></div></div>
   </div>
@@ -3454,12 +3457,27 @@ function renderHeures(){
 }
 document.getElementById("hrPer").onchange=renderHeures;
 // export PDF (une page A4 paysage) de la figure « temps par secteur » : impression → « Enregistrer au format PDF »
-document.getElementById("hrPdf").onclick=()=>{const v=document.getElementById("hrView"), p=document.getElementById("hrPer");
+// PDF de la figure « temps par secteur » : fichier généré directement (une page A4 paysage, mise à l'échelle automatique),
+// indépendant des réglages d'impression du navigateur
+document.getElementById("hrPdf").onclick=async e=>{const v=document.getElementById("hrView"), p=document.getElementById("hrPer"), btn=e.target, lbl=btn.textContent;
   if(v.value!=="sect"){v.value="sect"; renderHeures()}
-  document.getElementById("hrTitle").textContent="Temps passé par secteur · "+((p.options[p.selectedIndex]||{}).text||"");
-  // une seule page A4 paysage (≈ 190 mm utiles) : hauteur de barre selon le nombre de MAR, puis réduction globale si besoin
-  const n=Math.max(1,document.querySelectorAll("#hrOut .hrs-row").length), h=Math.max(2.6,Math.min(6,150/n-1.2)), need=22+n*(h+1.2), z=need>178?178/need:1;
-  document.body.style.setProperty("--hrs-h",h.toFixed(2)+"mm"); document.body.style.setProperty("--hrs-zoom",z.toFixed(3)); document.body.classList.add("print-hrs"); window.print()};
+  const wrap=document.querySelector("#hrOut .hrs-wrap"); if(!wrap) return;
+  btn.disabled=true; btn.textContent="Préparation du PDF…";
+  const box=document.createElement("div"); box.className="pdfx";
+  try{
+    if(!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    if(!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const per=(p.options[p.selectedIndex]||{}).text||"";
+    box.innerHTML=`<h2>Temps passé par secteur · ${esc(per)}</h2>`+wrap.outerHTML;
+    box.querySelectorAll(".hrs-main>.note,.hrs-table").forEach(x=>x.remove());
+    document.body.appendChild(box);
+    const cv=await html2canvas(box,{scale:2,backgroundColor:"#ffffff",logging:false});
+    const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"}), W=297, H=210, M=8, aw=W-2*M, ah=H-2*M;
+    const r=Math.min(aw/cv.width,ah/cv.height), w=cv.width*r, h=cv.height*r;
+    pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",M,M,w,h);
+    pdf.save(`temps-par-secteur-${per.replace(/\s+/g,"-")}.pdf`);
+  }catch(err){alert("PDF impossible (connexion internet nécessaire pour la première génération).")}
+  finally{box.remove(); btn.disabled=false; btn.textContent=lbl}};
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-hrs"));
 document.getElementById("hrView").onchange=renderHeures;
 document.getElementById("hrCsv").onclick=()=>{const sel=document.getElementById("hrPer"), view=document.getElementById("hrView").value, {rows,wks}=hrRows(sel.value), c=x=>(Math.round(x*10)/10).toString().replace(".",",");
