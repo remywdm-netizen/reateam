@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · CPA mixte dans le secteur habituel</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · figure : % et jours</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3293,10 +3293,10 @@ function hrSectHTML(rows,qs){
     const aria=`${r.name} : `+parts.map(x=>`${x.l} ${r.sec[x.k]} j (${Math.round(r.sec[x.k]/tot*100)} %)`).join(", ");
     const at=hrAttr(r.name,qs||[0]), col=(S.find(x=>x.k===at.k)||{}).c;
     return `<div class="hrs-row"><div class="hrs-name" title="Secteur attribué : ${esc(at.txt)}">${esc(r.name)}<small>${tot} j</small><span class="hrs-attr">${col?`<i style="background:${col}"></i>`:""}${esc(at.txt)}</span></div><div class="hrs-bar" role="img" aria-label="${esc(aria)}">`+
-      parts.map(x=>{const n=r.sec[x.k], pc=n/tot*100; return `<div class="hrs-seg" style="flex:${n} 1 0;background:${x.c};color:${hrInk(x.c)}" title="${esc(r.name)} · ${esc(x.l)} : ${n} j (${Math.round(pc)} %)">${pc>=9?Math.round(pc)+" %":""}</div>`}).join("")+`</div></div>`}).join("");
+      parts.map(x=>{const n=r.sec[x.k], pc=n/tot*100; return `<div class="hrs-seg" style="flex:${n} 1 0;background:${x.c};color:${hrInk(x.c)}" title="${esc(r.name)} · ${esc(x.l)} : ${n} j (${Math.round(pc)} %)">${pc>=13?`${Math.round(pc)} % · ${n} j`:pc>=6?`${n} j`:""}</div>`}).join("")+`</div></div>`}).join("");
   const table=`<details class="hrs-table"><summary>Tableau des journées par secteur</summary><div class="scroll"><table><thead><tr><th>MAR</th><th>Secteur attribué</th>${S.map(x=>`<th>${esc(x.l)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
     list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(hrAttr(r.name,qs||[0]).txt)}</td>${S.map(x=>`<td class="num">${r.sec[x.k]||""}</td>`).join("")}<td class="num"><strong>${S.reduce((a,x)=>a+(r.sec[x.k]||0),0)}</strong></td></tr>`).join("")+`</tbody></table></div></details>`;
-  return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Sous le nom : le secteur attribué au MAR (répartition du trimestre ; sur l'année, par trimestre s'il change), avec la couleur du secteur. Survol : nombre de journées et pourcentage. Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
+  return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Sous le nom : le secteur attribué au MAR (répartition du trimestre ; sur l'année, par trimestre s'il change), avec la couleur du secteur. Dans chaque bloc : pourcentage et nombre de journées (seulement le nombre de journées si le bloc est étroit ; survol : détail). Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
 }
 const hrF1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
 function renderHeures(){
