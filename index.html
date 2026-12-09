@@ -242,6 +242,13 @@ header{position:relative}
   .tri td.wk{border-left:2px solid var(--muted)}
   .hrw th,.hrw td{padding:3px 5px;white-space:nowrap}
   .hrs{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+  .hrs-wrap{display:flex;gap:16px;align-items:flex-start} .hrs-main{flex:1;min-width:0}
+  .hrs-memo{flex:0 0 250px;width:250px;max-width:250px;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#f7faf9;position:sticky;top:8px}
+  .hrs-memo h4{margin:0 0 6px;font-size:.9rem} .hrs-memo table{width:100%;min-width:0!important;font-size:.8rem;border-collapse:collapse}
+  .hrs-memo th,.hrs-memo td{padding:2px 4px;border-bottom:1px solid var(--line);text-align:left} .hrs-memo .num{text-align:right}
+  .hrs-memo i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px} .hrs-memo tr.t td{font-weight:700;border-bottom:0}
+  .hrs-memo .note{margin:6px 0 0;font-size:.75rem}
+  @media (max-width:800px){.hrs-wrap{flex-direction:column} .hrs-memo{flex:none;width:100%;max-width:none;position:static}}
   .hrs-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center}
   .hrs-attr{display:block;font-weight:400;font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hrs-attr i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
@@ -253,7 +260,7 @@ header{position:relative}
   .hrs-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
   .hrs-table{margin-top:6px} .hrs-table summary{cursor:pointer;color:var(--muted);font-size:.85rem}
   @media print{.hrs-seg,.hrs-legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    body.print-hrs header,body.print-hrs #tab-heures .row,body.print-hrs #tab-heures>.panel>.note,body.print-hrs #tab-heures>.panel>h2:not(.print-title),body.print-hrs .hrs-table,body.print-hrs #hrOut>.note,body.print-hrs .gardeHint{display:none!important}
+    body.print-hrs header,body.print-hrs #tab-heures .row,body.print-hrs #tab-heures>.panel>.note,body.print-hrs #tab-heures>.panel>h2:not(.print-title),body.print-hrs .hrs-table,body.print-hrs #hrOut>.note,body.print-hrs .hrs-main>.note,body.print-hrs .gardeHint{display:none!important}
     body.print-hrs main{max-width:none;padding:0;margin:0} body.print-hrs #tab-heures .panel{border:0;box-shadow:none;padding:0;margin:0}
     body.print-hrs #tab-heures .scroll{overflow:visible}
     body.print-hrs #hrTitle{display:block!important;margin:0 0 2mm;font-size:13pt}
@@ -262,7 +269,8 @@ header{position:relative}
     body.print-hrs .hrs-bar{height:var(--hrs-h,5mm)}
     body.print-hrs .hrs-name{font-size:8pt;line-height:1} body.print-hrs .hrs-name small{display:inline;margin-left:2mm;font-size:7pt} body.print-hrs .hrs-attr{display:inline;margin-left:2mm;font-size:7pt} body.print-hrs .hrs-attr i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body.print-hrs .hrs-seg{font-size:7pt;border-radius:1mm}
-    body.print-hrs .hrs-legend{font-size:8pt;margin:0 0 1mm}}
+    body.print-hrs .hrs-legend{font-size:8pt;margin:0 0 1mm}
+    body.print-hrs .hrs-memo{flex:0 0 50mm;padding:2mm;font-size:7pt;position:static} body.print-hrs .hrs-memo table{font-size:7pt} body.print-hrs .hrs-memo i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   .tri td.ab{background:#c9cfd2;color:#fff}
   .hot,.tri td.hot{background:#ffd60a!important;color:#191919!important;box-shadow:inset 0 0 0 2px #ff8c00;font-weight:800}
   .tab-cg,.tab-tp,.tab-fo,.tab-rc,.tab-rg,.tab-au{background:#8f9aa0!important;color:#fff;font-weight:700;letter-spacing:-.5px}
@@ -286,7 +294,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · consult. lib endo à jour au chargement</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · mémo volants par secteur</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -3306,6 +3314,8 @@ function hrRows(per){
   const r_n={}; Object.values(R).forEach(r=>r_n[K(r.name)]=r.name);
   const gOf=di=>{const g=gardeOf(di); return [g.rea,g.anes].filter(Boolean).flatMap(x=>String(x).split("/")).map(x=>K(x.trim())).filter(Boolean)};
   // toute l'année calculée (pour la moyenne glissante sur 4 mois), puis la période choisie
+  // volants de chaque trimestre (hors MAR « en dernier ») : jours pris dans chaque secteur
+  const volQ={}, volSec={}; doneY.forEach(q=>volQ[q]=new Map(v.team.filter(m=>m.name&&!m.last&&(m.q||[])[q]==="vol").map(m=>[K(m.name),m])));
   for(const q of doneY){const ws=svTriWeeks(y,q); if(!ws.length) continue; const inP=done.includes(q);
     svWeeks(ws[0],ws.length).forEach(w=>{const mi=iso(w.monday); if(w.days.every(d=>d.noRep)) return; all.push(mi); if(inP) wks.push(mi);
       const W={}, C={}; Object.keys(R).forEach(k=>{W[k]={h:0,hors:0,tp:0}; C[k]={jours:0,gardes:0,gWe:0,recup:0,rg:0,conge:0,form:0,tp:0,autre:0,rs:0,rsD:[]}});
@@ -3313,7 +3323,8 @@ function hrRows(per){
       w.days.forEach(d=>{if(d.noRep){Object.keys(R).forEach(k=>W[k].hors++); return}
         const gs=new Set(gOf(d.di));
         // temps par secteur : journées placées dans chaque secteur (et journées présentes non placées)
-        if(inP&&!d.holiday){Object.entries(d.assign||{}).forEach(([sk,ns])=>ns.forEach(n=>{const r=R[K(n)]; if(r) r.sec[sk]=(r.sec[sk]||0)+1}));
+        if(inP&&!d.holiday){Object.entries(d.assign||{}).forEach(([sk,ns])=>ns.forEach(n=>{const r=R[K(n)]; if(r) r.sec[sk]=(r.sec[sk]||0)+1;
+            const mm=volQ[q]&&volQ[q].get(K(n)); if(mm){const V=volSec[q]=volSec[q]||{}; V[sk]=(V[sk]||0)+1}}));
           (d.free||[]).forEach(n=>{const r=R[K(n)]; if(r) r.sec.__free=(r.sec.__free||0)+1})}
         Object.keys(R).forEach(k=>{const c=C[k];
           if(gs.has(k)){c.gardes++; W[k].h+=HR_GARDE; if(d.holiday) c.gWe++; return}
@@ -3336,7 +3347,7 @@ function hrRows(per){
   Object.values(R).forEach(r=>{r.maxAvg=0; wks.forEach(mi=>{const i=all.indexOf(mi), win=all.slice(Math.max(0,i-HR_REF+1),i+1).map(x=>r.wk[x]);
     const hh=win.reduce((a,x)=>a+x.h,0), ff=win.reduce((a,x)=>a+x.f,0), m=ff?hh/ff:0; r.wk[mi].avg=m; if(m>r.maxAvg) r.maxAvg=m})});
   const rows=Object.values(R).map(r=>({...r,hs:r.sem?r.h/r.sem:0,hj:(r.jours+r.form+r.gardes)*HR_GJOUR,hjs:r.sem?(r.jours+r.form+r.gardes)*HR_GJOUR/r.sem:0,hEtp:r.tp&&r.semE?r.h/r.semE:0})).sort((a,b)=>a.name.localeCompare(b.name));
-  return {rows,done,qs,y,wks};
+  return {rows,done,qs,y,wks,volSec,volN:Object.fromEntries(done.map(q=>[q,volQ[q].size]))};
 }
 // figure « temps par secteur » : une barre segmentée par MAR (palette catégorielle fixe, dans l'ordre des secteurs)
 const HR_SEC_COL=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"], HR_FREE_COL="#b9c1c5";
@@ -3361,6 +3372,15 @@ function hrSectHTML(rows,qs){
     list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(hrAttr(r.name,qs||[0]).txt)}</td>${S.map(x=>`<td class="num">${r.sec[x.k]||""}</td>`).join("")}<td class="num"><strong>${S.reduce((a,x)=>a+(r.sec[x.k]||0),0)}</strong></td></tr>`).join("")+`</tbody></table></div></details>`;
   return `<p class="note">Part de chaque secteur dans les journées du MAR sur la période (journées placées, plus les journées présentes non placées en gris). Sous le nom : le secteur attribué au MAR (répartition du trimestre ; sur l'année, par trimestre s'il change), avec la couleur du secteur. Dans chaque bloc : pourcentage et nombre de journées (seulement le nombre de journées si le bloc est étroit ; survol : détail). Gardes de nuit et de week-end non comprises.</p>`+legend+`<div class="hrs">${bars}</div>`+table;
 }
+// mémo : jours pris par les volants dans chaque secteur, par trimestre
+function hrVolMemo(H){const qs=H.done, S=hrSecs().filter(x=>x.k!=="__free"), V=H.volSec||{};
+  const tot=k=>qs.reduce((a,q)=>a+((V[q]||{})[k]||0),0), keep=S.filter(x=>tot(x.k));
+  const head=`<div class="hrs-memo"><h4>Volants · jours par secteur</h4>`;
+  if(!qs.some(q=>H.volN[q])) return head+`<p class="note">Aucun volant réparti sur la période.</p></div>`;
+  return head+`<table><thead><tr><th>Secteur</th>${qs.map(q=>`<th class="num">T${q+1}</th>`).join("")}${qs.length>1?`<th class="num">Total</th>`:""}</tr></thead><tbody>`+
+    keep.map(x=>`<tr><td><i style="background:${x.c}"></i>${esc(x.l)}</td>${qs.map(q=>`<td class="num">${(V[q]||{})[x.k]||""}</td>`).join("")}${qs.length>1?`<td class="num"><strong>${tot(x.k)}</strong></td>`:""}</tr>`).join("")+
+    `<tr class="t"><td>Total</td>${qs.map(q=>`<td class="num">${S.reduce((a,x)=>a+((V[q]||{})[x.k]||0),0)}</td>`).join("")}${qs.length>1?`<td class="num">${S.reduce((a,x)=>a+tot(x.k),0)}</td>`:""}</tr></tbody></table>`+
+    `<p class="note">${qs.map(q=>`T${q+1} : ${H.volN[q]} volant${H.volN[q]>1?"s":""}`).join(" · ")} (hors BP).</p></div>`}
 const hrF1=x=>x?(Math.round(x*10)/10).toLocaleString("fr-FR"):"";
 function renderHeures(){
   const sel=document.getElementById("hrPer"), cur=sel.value, y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), now=new Date();
@@ -3368,11 +3388,11 @@ function renderHeures(){
   sel.value=cur||`${now.getFullYear()}-${Math.floor(now.getMonth()/3)}`; if(!sel.value) sel.selectedIndex=0;
   const out=document.getElementById("hrOut"), v=svc(), view=document.getElementById("hrView").value;
   if(!v.team.length){out.innerHTML=`<p class="empty">Renseignez d'abord l'équipe (Équipe et absences › Équipe).</p>`; return}
-  const {rows,done,qs,y,wks}=hrRows(sel.value);
+  const HR0=hrRows(sel.value), {rows,done,qs,y,wks}=HR0;
   if(!done.length){out.innerHTML=`<p class="empty">Répartition de secteur non faite pour cette période : planning non calculé (Équipe et absences › Répartition).</p>`; return}
   const miss=qs.filter(q=>!done.includes(q)), td=x=>`<td class="num">${x||""}</td>`;
   let h=(miss.length?`<p class="note">Non comptés (répartition non faite) : ${miss.map(q=>"T"+(q+1)).join(", ")} ${y}.</p>`:"")+(noGardes(parse(wks[0]),wks.length)?GARDE_HINT:"");
-  if(view==="sect"){h+=hrSectHTML(rows,done)}
+  if(view==="sect"){h+=`<div class="hrs-wrap"><div class="hrs-main">${hrSectHTML(rows,done)}</div>${hrVolMemo(HR0)}</div>`}
   else if(view==="sem"){
     const fd=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit"});
     h+=`<table class="hrw"><thead><tr><th>MAR</th>${wks.map(mi=>`<th title="du lundi ${fmtLong.format(parse(mi))} au dimanche">S${isoWeek(parse(mi))}<br><small>${fd.format(parse(mi))}</small></th>`).join("")}<th>h / sem.</th><th>h de jour / sem.</th><th>Moy. 4 mois max.</th></tr></thead><tbody>`+
