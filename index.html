@@ -286,7 +286,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · consult. lib endo mises à jour seules</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 9 déc. · consult. lib endo à jour au chargement</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -1176,7 +1176,10 @@ function elibOk(e){const m=svc().team.find(x=>svKey(x.name)===svKey(e.mar)); if(
 let elibSig=null, elibBusy=false;
 function elibAuto(){ if(elibBusy||!state.svc||!state.start) return;
   const v=state.svc, sig=JSON.stringify([(v.team||[]).map(m=>[m.name,m.q,m.qb,m.days,!!m.last,!!m.onlyRea]),(v.ind||[]).length,(v.ind||[]).map(x=>x.who+x.from+x.to).join(),(state.indispos||[]).map(x=>x.who+x.from+x.to).join()]);
-  if(sig===elibSig) return; const first=elibSig===null; elibSig=sig; if(first) return;   // premier passage (chargement) : référence seulement
+  if(sig===elibSig) return; const first=elibSig===null; elibSig=sig;
+  // chargement du site : mise à jour juste après l'affichage (sans bloquer), puis réaffichage si quelque chose a changé
+  if(first){setTimeout(()=>{ if(elibBusy) return; elibBusy=true; let r={rm:0,add:0}; try{ r=elibRefresh() }catch(e){} finally{ elibBusy=false }
+    if(r.rm||r.add){ save(); try{ showTab(curTab) }catch(e){} }},400); return}
   elibBusy=true; try{ elibRefresh() }catch(e){} finally{ elibBusy=false }}
 function elibRefresh(){ state.elib=state.elib||[]; const today=iso(new Date()), from=mondayOf(new Date()), n=52; let rm=0, add=0;
   const nb=state.elib.length; state.elib=state.elib.filter(e=>e.date<today||elibOk(e)); rm=nb-state.elib.length;
