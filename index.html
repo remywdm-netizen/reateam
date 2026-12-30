@@ -301,7 +301,7 @@ header{position:relative}
 <header>
   <button class="btn small logout" id="logoutBtn">Se déconnecter</button>
   <span class="sync" id="syncStatus" hidden></span>
-  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 30 déc. · simulation réa à 2 + USCC</span></h1>
+  <h1>Planning MAR · Anesthésie <span class="ver" title="Version du site chargée par ce navigateur">v 30 déc. · simulation réa à 2 : R1 + LC</span></h1>
   <nav role="tablist">
     <button role="tab" data-tab="planning" aria-selected="true">Planning</button>
     <button role="tab" data-tab="equipe" aria-selected="false">Équipe et absences</button>
@@ -609,9 +609,9 @@ header{position:relative}
     <p class="note">Pour le trimestre choisi, chaque volant (hors BP) est testé dans le secteur où il passe le plus de journées : le trimestre est recalculé avec ce changement. Seules les propositions qui n'ajoutent aucune alerte sont gardées, un volant à la fois, par ordre d'intérêt. Rien n'est modifié avant « Appliquer » ; pour revenir en arrière, remettre « Volant » dans l'équipe. Les MAR répartis dans un secteur ne sont jamais déplacés.</p>
     <div class="row"><label>Trimestre<select id="vaTri"></select></label><button class="btn" id="vaRun">Conseil volants</button><span class="note" id="vaProg" role="status"></span></div>
     <div id="vaOut"></div>
-    <h3 style="margin:16px 0 6px">Simulation : réa à 2 MAR, USCC par le MAR de viscéral à une seule salle</h3>
-    <p class="note">Compare, pour chaque trimestre réparti de l'année, le fonctionnement actuel (3 MAR en réa) et le scénario : 2 MAR en réa (R1, R2) ; l'USCC est tenue par le MAR de viscéral qui n'a qu'une salle (elle compte comme une salle de viscéral de plus : avec un nombre impair de salles, aucun MAR en plus ; pair, un MAR de plus). Rien n'est modifié par la simulation ; la case ci-dessous applique le scénario au planning.</p>
-    <div class="row"><label>Année<select id="usYear"></select></label><button class="btn" id="usRun">Simuler</button><label style="flex-direction:row;align-items:center;gap:6px;margin-top:18px"><input type="checkbox" id="usOn"> Appliquer ce fonctionnement au planning</label><span class="note" id="usProg" role="status"></span></div>
+    <h3 style="margin:16px 0 6px">Simulation : réa à 2 MAR (R1 + R2 ou R1 + LC), USCC par le MAR de viscéral à une seule salle</h3>
+    <p class="note">Compare, pour chaque trimestre réparti de l'année, le fonctionnement actuel (3 MAR en réa) et le scénario : 2 MAR en réa (R1, R2) ; l'USCC est tenue par le MAR de viscéral qui n'a qu'une salle (elle compte comme une salle de viscéral de plus : avec un nombre impair de salles, aucun MAR en plus ; pair, un MAR de plus). Deux variantes : A, réa tenue par R1 + R2 ; B, réa tenue par R1 + LC quand LC est là (le R2 va au bloc du roulement). Rien n'est modifié par la simulation ; le menu « Fonctionnement du planning » applique un scénario.</p>
+    <div class="row"><label>Année<select id="usYear"></select></label><button class="btn" id="usRun">Simuler</button><label>Fonctionnement du planning<select id="usOn"><option value="">Actuel : 3 MAR en réa</option><option value="A">Scénario A : réa R1 + R2, USCC par le viscéral</option><option value="B">Scénario B : réa R1 + LC, USCC par le viscéral</option></select></label><span class="note" id="usProg" role="status"></span></div>
     <div id="usOut"></div>
   <div class="panel">
     <h2>Desiderata de secteur</h2>
@@ -2708,7 +2708,7 @@ function showTab(t,sub){
   if(sec==="service"||sec==="team"||sec==="needs"||sec==="rep") renderSvc();
   if(sec==="rep"){const vt=document.getElementById("vaTri"); if(vt) triOptions(vt);
     const uy=document.getElementById("usYear"), y0=parse(document.getElementById("svFrom").value||state.start).getFullYear(), cur=uy.value; uy.innerHTML=[y0,y0+1].map(y=>`<option>${y}</option>`).join(""); uy.value=cur||Math.max(y0,new Date().getFullYear()); if(!uy.value) uy.selectedIndex=0;
-    document.getElementById("usOn").checked=!!svc().uscc}
+    document.getElementById("usOn").value=svc().uscc?(svc().usccLC?"B":"A"):""}
   if(sec==="ind") renderIndispo();
   if(sec==="secteur") renderSector();
   if(sec==="tri") renderTri();
@@ -2875,7 +2875,14 @@ function svPlan_(from,n,fast){   // fast : compteurs d'équité à partir de « 
         for(const e of state.elib||[]){ if(svAbsent(e.mar,di)) continue;
           if(e.date===di){if(!endo.includes(e.mar)) endo.push(e.mar); cons.push(e.mar); if(e.role==="CONSX"||d===1) day.libImp.push(e.mar)}
           if(e.blocDate===di){if(!endo.includes(e.mar)) endo.push(e.mar); day.blocLib.push(e.mar)}}
-        day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x))); rea.forEach(x=>day.why[x]=day.why[x]||"réa selon le planning réa / endo (R1 / R2)");
+        // scénario B (réa à 2 + USCC, « R1 + LC ») : quand LC est là, la réa est tenue par R1 et LC ; le R2 va au bloc du roulement
+        let r2Bloc=null;
+        if(v.uscc&&v.usccLC){const lc=team.find(x=>x.onlyRea&&!svAbsent(x.name,di)&&!(x.days&&!x.days[d])), r1=nm(rawRows(m).first);
+          if(lc&&rea.length>=2){const r2=rea.find(x=>x!==r1)||rea[1]; rea.splice(rea.indexOf(r2),1);
+            const dest=(v.rotBloc||[])[Math.floor(D.date.getMonth()/3)]||"endo"; if(dest==="endo") endo.push(r2); else r2Bloc=[r2,dest];
+            day.why[r2]=`R2 au bloc (${svSectLabel(dest)}) : la réa est tenue par ${r1} (R1) et ${lc.name}`}}
+        day.assign.rea=rea; day.imported.rea=1; rea.forEach(x=>used.add(svKey(x)));
+        if(r2Bloc){day.assign[r2Bloc[1]].push(r2Bloc[0]); used.add(svKey(r2Bloc[0]))} rea.forEach(x=>day.why[x]=day.why[x]||"réa selon le planning réa / endo (R1 / R2)");
         // endoscopie reprise aussi (option) ; sinon, générée avec l'équipe d'endoscopie
         if(v.useEndo&&!W.reaOnly){day.assign.endo=endo; day.cons.c_endo=cons; day.imported.endo=1; day.imported.c_endo=1; endo.forEach(x=>used.add(svKey(x))); endo.forEach(x=>day.why[x]=day.why[x]||"endoscopie selon le planning réa / endo")}
       }
@@ -3153,7 +3160,7 @@ function svWeeks(from,n){
     return {monday:wk.monday,W:wk.W,days,gen:g.at,stale}});
 }
 // version des règles de placement : à augmenter à chaque changement de règle, pour recalculer les semaines générées non passées
-const SV_ALG=13;
+const SV_ALG=14;
 const svSnap=d=>({why:d.why,assign:d.assign,cons:d.cons,consM:[...(d.consM||[])],absent:d.absent,free:d.free,alerts:d.alerts,imported:d.imported,holiday:d.holiday,libC:d.libC,libImp:d.libImp,blocLib:d.blocLib});
 // empreinte du planning réa / endo d'une semaine (rôles prévus, remplacements, consultations lib confiées), hors absences
 function reaSig(monday){const W=buildWeek(monday), end=iso(addDays(monday,6));
@@ -3278,21 +3285,26 @@ function usMeasure(from,n){const v=svc(), t=Math.floor(addDays(from,3).getMonth(
     r.rea+=d.assign.rea.length; r.visc+=d.assign.visc.length;
     (d.free||[]).forEach(x=>{const k=svKey(x); if(!L.has(k)) r.free++; if(LC.includes(k)) r.lcFree++})}));
   return r}
-async function usRun(y){const v=svc(), prog=document.getElementById("usProg"), qs=[0,1,2,3].filter(q=>svRepDone(q)), out=[]; const keep=v.uscc;
+async function usRun(y){const v=svc(), prog=document.getElementById("usProg"), qs=[0,1,2,3].filter(q=>svRepDone(q)), out=[]; const keep=v.uscc, keepLC=v.usccLC;
   try{ for(const q of qs){ const ws=svTriWeeks(y,q); if(!ws.length) continue; prog.textContent=`Calcul du T${q+1}…`; await new Promise(r=>setTimeout(r,0));
-      v.uscc=false; const a=usMeasure(ws[0],ws.length); v.uscc=true; const b=usMeasure(ws[0],ws.length); out.push({q,a,b}) } }
-  finally{ v.uscc=keep; prog.textContent="" }
+      v.uscc=false; const a=usMeasure(ws[0],ws.length); v.uscc=true; v.usccLC=false; const b=usMeasure(ws[0],ws.length); v.usccLC=true; const c=usMeasure(ws[0],ws.length); out.push({q,a,b,c}) } }
+  finally{ v.uscc=keep; v.usccLC=keepLC; prog.textContent="" }
   return {y,out}}
 function usRender(R){const el=document.getElementById("usOut"); if(!R.out.length){el.innerHTML=`<p class="empty">Aucun trimestre réparti en ${R.y}.</p>`; return}
   const sg=x=>x>0?"+"+x:String(x), avg=(x,d)=>d?(Math.round(x/d*10)/10).toLocaleString("fr-FR"):"0";
   const rows=[["Alertes","al"],["dont réanimation","alR"],["dont viscéral (USCC comprise)","alV"],["Journées de BP","last"],["Journées présentes non placées (marge, récupérations possibles)","free"],["Journées de volants placés","vol"],["MAR par jour en réa","rea",1],["MAR par jour en viscéral","visc",1],["Journées où LC n'est pas placé","lcFree"]];
-  el.innerHTML=`<div class="scroll"><table class="list"><thead><tr><th></th>${R.out.map(o=>`<th colspan="3" style="text-align:center">T${o.q+1} ${R.y}</th>`).join("")}</tr><tr><th></th>${R.out.map(()=>`<th class="num">Actuel</th><th class="num">Scénario</th><th class="num">Écart</th>`).join("")}</tr></thead><tbody>`+
-    rows.map(([l,k,isAvg])=>`<tr><td>${l}</td>${R.out.map(o=>{const a=o.a[k], b=o.b[k]; if(isAvg) return `<td class="num">${avg(a,o.a.days)}</td><td class="num">${avg(b,o.b.days)}</td><td class="num">${sg(Math.round((b/o.b.days-a/o.a.days)*10)/10)}</td>`;
-      const dd=b-a, good=k==="free"?dd>0:dd<0, c=k==="vol"||k==="rea"||k==="visc"||!dd?"":good?"color:var(--accent);font-weight:700":"color:var(--crit);font-weight:700"; return `<td class="num">${a}</td><td class="num">${b}</td><td class="num" style="${c}">${sg(dd)}</td>`}).join("")}</tr>`).join("")+`</tbody></table></div>`+
-    `<p class="note">Écart en vert : amélioration ; en rouge : dégradation. LC est « réanimation uniquement » : avec 2 MAR en réa (R1, R2), il peut rester non placé ; à décider s'il faut l'ouvrir à d'autres postes.</p>`}
+  const cell=(o,k,isAvg,which)=>{const a=o.a[k], x=o[which][k];
+    if(isAvg){const va=a/o.a.days, vx=x/o[which].days, dd=Math.round((vx-va)*10)/10; return which==="a"?`<td class="num">${avg(a,o.a.days)}</td>`:`<td class="num">${avg(x,o[which].days)}${dd?` <small>(${sg(dd)})</small>`:""}</td>`}
+    if(which==="a") return `<td class="num">${a}</td>`;
+    const dd=x-a, good=k==="free"?dd>0:dd<0, c=k==="vol"||!dd?"":good?"color:var(--accent);font-weight:700":"color:var(--crit);font-weight:700";
+    return `<td class="num">${x}${dd?` <small style="${c}">(${sg(dd)})</small>`:""}</td>`};
+  el.innerHTML=`<div class="scroll"><table class="list"><thead><tr><th></th>${R.out.map(o=>`<th colspan="3" style="text-align:center">T${o.q+1} ${R.y}</th>`).join("")}</tr><tr><th></th>${R.out.map(()=>`<th class="num">Actuel</th><th class="num" title="Réa : R1 + R2 ; USCC par le MAR de viscéral à une seule salle">A · R1 + R2</th><th class="num" title="Réa : R1 + LC quand LC est là (le R2 va au bloc) ; USCC par le MAR de viscéral à une seule salle">B · R1 + LC</th>`).join("")}</tr></thead><tbody>`+
+    rows.map(([l,k,isAvg])=>`<tr><td>${l}</td>${R.out.map(o=>cell(o,k,isAvg,"a")+cell(o,k,isAvg,"b")+cell(o,k,isAvg,"c")).join("")}</tr>`).join("")+`</tbody></table></div>`+
+    `<p class="note">Entre parenthèses : écart avec l'actuel (vert : amélioration ; rouge : dégradation). Scénario A : réa tenue par R1 + R2, LC (réanimation uniquement) peut rester non placé. Scénario B : quand LC est là, réa tenue par R1 + LC et le R2 va au bloc du roulement (endoscopie par défaut) ; le planning réa (R1 / R2) n'est pas modifié.</p>`}
 document.getElementById("usRun").onclick=async e=>{const y=+document.getElementById("usYear").value; e.target.disabled=true; try{ usRender(await usRun(y)) } finally { e.target.disabled=false }};
-document.getElementById("usOn").onchange=e=>{const v=svc(); if(e.target.checked&&!confirm("Appliquer au planning : 2 MAR en réa et l'USCC par le MAR de viscéral à une seule salle ?")){e.target.checked=false; return}
-  v.uscc=e.target.checked; save(); renderSvc()};
+document.getElementById("usOn").onchange=e=>{const v=svc(), x=e.target.value, cur=v.uscc?(v.usccLC?"B":"A"):"";
+  if(!confirm(x?`Appliquer au planning le scénario ${x} (2 MAR en réa : ${x==="A"?"R1 + R2":"R1 + LC, le R2 au bloc"} ; USCC par le MAR de viscéral à une seule salle) ?`:"Revenir au fonctionnement actuel (3 MAR en réa) ?")){e.target.value=cur; return}
+  v.uscc=!!x; v.usccLC=x==="B"; save(); renderSvc()};
 /* ---------- Conseil volants ---------- */
 // mesure d'un trimestre : alertes, journées de BP (« en dernier »), journées présentes non placées
 function vaMeasure(from,n){let al=0,last=0,free=0; const L=new Set(svc().team.filter(m=>m.last).map(m=>svKey(m.name)));
